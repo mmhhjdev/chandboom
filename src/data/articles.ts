@@ -14,7 +14,8 @@ export type ArticleBlock =
   | { type: 'p'; text: string }
   | { type: 'ul'; items: string[] }
   | { type: 'table'; rows: string[][] }
-  | { type: 'faq'; items: { q: string; a: string }[] };
+  | { type: 'faq'; items: { q: string; a: string }[] }
+  | { type: 'image'; src: string; webp: string; webp800: string; alt: string; caption?: string; width: number; height: number };
 
 export interface ArticleSection {
   heading: string;

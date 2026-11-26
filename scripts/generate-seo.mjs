@@ -126,6 +126,7 @@ function renderBlock(b) {
     case 'ul': return `<ul>${b.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>`;
     case 'table': return `<table><tbody>${b.rows.map((r, ri) => `<tr>${r.map((c) => (ri === 0 ? `<th>${esc(c)}</th>` : `<td>${esc(c)}</td>`)).join('')}</tr>`).join('')}</tbody></table>`;
     case 'faq': return b.items.map((q) => `<h3>${esc(q.q)}</h3><p>${esc(q.a)}</p>`).join('');
+    case 'image': return `<figure><picture><source type="image/webp" srcset="${esc(b.webp800)} 800w, ${esc(b.webp)} 1200w" sizes="(min-width: 768px) 680px, 100vw"><img src="${esc(b.src)}" alt="${esc(b.alt)}" width="${b.width}" height="${b.height}" loading="lazy" decoding="async"></picture>${b.caption ? `<figcaption>${esc(b.caption)}</figcaption>` : ''}</figure>`;
     default: return '';
   }
 }

@@ -37,6 +37,17 @@ const Block: React.FC<{ block: ArticleBlock }> = ({ block }) => {
           </table>
         </div>
       );
+    case 'image':
+      return (
+        <figure className="my-6 space-y-2">
+          <picture>
+            <source type="image/webp" srcSet={`${block.webp800} 800w, ${block.webp} 1200w`} sizes="(min-width: 768px) 680px, 100vw" />
+            <img src={block.src} alt={block.alt} width={block.width} height={block.height} loading="lazy" decoding="async"
+              className="w-full h-auto rounded-2xl border border-zinc-200 dark:border-zinc-800" />
+          </picture>
+          {block.caption && <figcaption className="text-center text-xs leading-6 text-zinc-500 dark:text-zinc-400">{block.caption}</figcaption>}
+        </figure>
+      );
     case 'faq':
       return (
         <div className="space-y-5">
