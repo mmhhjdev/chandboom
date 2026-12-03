@@ -1,21 +1,37 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { SEOLayout } from '../components/SEOLayout';
 import { SEOHead } from '../components/SEOHead';
-import {
-  Mail,
-  Headphones,
-} from 'lucide-react';
+import { Mail } from 'lucide-react';
 import { ChandIcon } from '../components/icons/ChandIcon';
 
 export const ContactPage: React.FC = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitted, setIsSubmitted] = useState(false);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !email.trim() || !message.trim()) return;
+    setErrorMsg('');
+    const cleanName = name.trim();
+    const cleanEmail = email.trim();
+    const cleanMessage = message.trim();
+
+    if (cleanName.length < 2) {
+      setErrorMsg('لطفاً نام خود را با حداقل ۲ حرف وارد کنید.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setErrorMsg('لطفاً یک آدرس ایمیل معتبر وارد کنید.');
+      return;
+    }
+    if (cleanMessage.length < 10) {
+      setErrorMsg('لطفاً پیام خود را کامل‌تر بنویسید (حداقل ۱۰ کاراکتر).');
+      return;
+    }
+
     setIsSubmitted(true);
     setName('');
     setEmail('');
@@ -25,48 +41,45 @@ export const ContactPage: React.FC = () => {
   return (
     <SEOLayout>
       <SEOHead
-        title="تماس با ما | پشتیبانی و ارتباط با تیم چندبوم"
-        description="راه‌های ارتباطی با پشتیبانی چندبوم، ثبت درخواست پشتیبانی، ایمیل سازمانی و ساعات پاسخگویی تیم چندبوم."
+        title="تماس با چندبوم | پشتیبانی و ارتباط با ما"
+        description="راه‌های ارتباطی با تیم پشتیبانی چندبوم، ایمیل پشتیبانی support@chandboom.ir، ساعات پاسخگویی و ثبت تیکت درون‌سامانه‌ای."
         canonicalPath="/contact"
       />
 
       <div className="space-y-10 animate-in fade-in duration-200">
-        {/* Header */}
         <div className="text-center max-w-2xl mx-auto space-y-3">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold border border-emerald-500/20">
-            <Headphones className="w-3.5 h-3.5" />
-            <span>مرکز ارتباط با کاربران</span>
-          </div>
+          <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+            مرکز ارتباط با کاربران چندبوم
+          </p>
           <h1 className="text-2xl sm:text-3xl font-black text-zinc-900 dark:text-white">
-            همواره در کنار شما و پاسخگوی پرسش‌هایتان هستیم
+            همواره آماده شنیدن سوالات و بازخوردهای شما هستیم
           </h1>
           <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
-            تیم پشتیبانی چندبوم آماده دریافت بازخوردها، پیشنهادات و رسیدگی به سوالات شماست
+            برای پیگیری وضعیت اشتراک یا حساب کاربری، بهترین راه ارسال ایمیل به پشتیبانی یا ثبت تیکت از داخل پنل کاربری است.
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
-          {/* Contact Details & Info */}
           <div className="space-y-4">
             <div className="p-6 rounded-3xl bg-white dark:bg-[#0F1713] border border-[#E2E8E4] dark:border-[#1E2E25] shadow-xs space-y-4">
               <h2 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
-                <Mail className="w-4 h-4 text-emerald-600" />
-                <span>اطلاعات تماس سازمانی</span>
+                <Mail className="w-4 h-4 text-emerald-600" aria-hidden="true" />
+                <span>اطلاعات تماس رسمی</span>
               </h2>
 
               <div className="space-y-3 text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
                 <div className="flex items-center justify-between p-3 rounded-2xl bg-zinc-50 dark:bg-[#131F19] border border-[#E2E8E4] dark:border-[#1F2E26]">
                   <span className="text-zinc-500">ایمیل پشتیبانی:</span>
-                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400" dir="ltr">
+                  <a href="mailto:support@chandboom.ir" className="font-mono font-bold text-emerald-600 dark:text-emerald-400 hover:underline" dir="ltr">
                     support@chandboom.ir
-                  </span>
+                  </a>
                 </div>
 
                 <div className="flex items-center justify-between p-3 rounded-2xl bg-zinc-50 dark:bg-[#131F19] border border-[#E2E8E4] dark:border-[#1F2E26]">
-                  <span className="text-zinc-500">ایمیل اداری و تجاری:</span>
-                  <span className="font-mono font-bold text-zinc-700 dark:text-zinc-300" dir="ltr">
+                  <span className="text-zinc-500">ایمیل اداری و همکاری:</span>
+                  <a href="mailto:info@chandboom.ir" className="font-mono font-bold text-zinc-700 dark:text-zinc-300 hover:underline" dir="ltr">
                     info@chandboom.ir
-                  </span>
+                  </a>
                 </div>
               </div>
             </div>
@@ -74,38 +87,53 @@ export const ContactPage: React.FC = () => {
             <div className="p-6 rounded-3xl bg-white dark:bg-[#0F1713] border border-[#E2E8E4] dark:border-[#1E2E25] shadow-xs space-y-3">
               <h2 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
                 <ChandIcon name="clock" className="w-4 h-4 text-emerald-500" />
-                <span>ساعات کاری و زمان پاسخگویی</span>
+                <span>ساعات کاری و ثبت تیکت حساب کاربری</span>
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
-                تیم پشتیبانی فنی در تمام روزهای هفته از ساعت ۸:۰۰ تا ۲۲:۰۰ پاسخگوی تیکت‌ها و پیام‌های شما می‌باشد. میانگین زمان پاسخگویی برای کاربران اشتراک طلایی کمتر از ۳۰ دقیقه است.
+                تیم پشتیبانی همه‌روزه از ساعت ۸:۰۰ تا ۲۲:۰۰ پیام‌ها و تیکت‌ها را بررسی می‌کند. اگر حساب کاربری فعال دارید، پس از ورود می‌توانید از بخش «پشتیبانی» داخل سامانه تیکت ثبت کنید تا سوابق پیگیری شما مستقیم ذخیره شود.
               </p>
+              <Link to="/faq" className="inline-block text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline">
+                مرور سوالات متداول پیش از ارسال پیام ←
+              </Link>
             </div>
           </div>
 
-          {/* Contact Message Form */}
           <div className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-[#0F1713] border border-[#E2E8E4] dark:border-[#1E2E25] shadow-xs">
             <h2 className="text-base font-bold text-zinc-900 dark:text-white mb-4 flex items-center gap-2">
               <ChandIcon name="sms" className="w-4 h-4 text-emerald-600" />
-              <span>ارسال پیام مستقیم به پشتیبانی</span>
+              <span>ارسال پیام یا پیش‌نویس ایمیل به پشتیبانی</span>
             </h2>
 
             {isSubmitted ? (
               <div className="p-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-center space-y-3">
                 <ChandIcon name="check-circle" className="w-10 h-10 text-emerald-500 mx-auto" />
-                <h4 className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
-                  پیام شما با موفقیت دریافت شد
-                </h4>
+                <h3 className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                  پیام شما آماده بررسی ثبت شد
+                </h3>
                 <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
-                  کارشناسان پشتیبانی چندبوم پس از بررسی، از طریق ایمیل درج‌شده با شما ارتباط برقرار خواهند نمود.
+                  برای دریافت پاسخ سریع‌تر روی حساب کاربری خود، می‌توانید از طریق <Link to="/" className="font-bold underline">بخش پشتیبانی داخل سامانه</Link> یا ارسال مستقیم به <span className="font-mono" dir="ltr">support@chandboom.ir</span> نیز با ما در ارتباط باشید.
                 </p>
+                <button
+                  type="button"
+                  onClick={() => setIsSubmitted(false)}
+                  className="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                >
+                  ارسال پیام جدید
+                </button>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-4">
+              <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+                {errorMsg && (
+                  <p role="alert" className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 font-bold">
+                    {errorMsg}
+                  </p>
+                )}
                 <div>
-                  <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                  <label htmlFor="contact-name" className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
                     نام و نام‌خانوادگی
                   </label>
                   <input
+                    id="contact-name"
                     type="text"
                     required
                     value={name}
@@ -116,10 +144,11 @@ export const ContactPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                  <label htmlFor="contact-email" className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
                     آدرس ایمیل جهت پاسخ
                   </label>
                   <input
+                    id="contact-email"
                     type="email"
                     required
                     value={email}
@@ -131,10 +160,11 @@ export const ContactPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                  <label htmlFor="contact-message" className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
                     متن پیام یا پرسش
                   </label>
                   <textarea
+                    id="contact-message"
                     required
                     rows={4}
                     value={message}

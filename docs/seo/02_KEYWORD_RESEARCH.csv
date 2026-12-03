@@ -1,0 +1,27 @@
+keyword,cluster,intent,funnel_stage,priority,target_page_type,target_url,volume_source_note
+"مدیریت مالی شخصی",مدیریت مالی شخصی,Commercial / Informational,TOFU/MOFU,P1,Homepage,/,Volume requires GSC / Google Keyword Planner export
+"مدیریت مالی هوشمند",مدیریت مالی شخصی با هوش مصنوعی,Commercial,MOFU,P1,Homepage,/,Volume requires GSC / Google Keyword Planner export
+"مدیریت هزینه",کنترل مخارج و دخل و خرج,Commercial / Transactional,MOFU/BOFU,P1,Solution Hub,/expense-tracker,Volume requires GSC / Google Keyword Planner export
+"برنامه دخل و خرج",کنترل مخارج و دخل و خرج,Transactional,BOFU,P1,Solution Hub,/expense-tracker,Volume requires GSC / Google Keyword Planner export
+"ثبت هزینه روزانه",کنترل مخارج و دخل و خرج,Commercial,MOFU,P2,Solution Hub + Article,/expense-tracker,Volume requires GSC / Google Keyword Planner export
+"بودجه بندی",بودجه‌بندی ماهانه,Commercial / Informational,MOFU,P1,Solution Hub,/budgeting,Volume requires GSC / Google Keyword Planner export
+"مدیریت بودجه",بودجه‌بندی ماهانه,Commercial,MOFU,P1,Solution Hub,/budgeting,Volume requires GSC / Google Keyword Planner export
+"حسابداری شخصی",حسابداری شخصی آنلاین,Commercial / Transactional,BOFU,P1,Solution Hub,/personal-accounting,Volume requires GSC / Google Keyword Planner export
+"نرم افزار حسابداری شخصی",حسابداری شخصی آنلاین,Transactional,BOFU,P1,Solution Hub,/personal-accounting,Volume requires GSC / Google Keyword Planner export
+"مدیریت مالی با هوش مصنوعی",فناوری مالی و AI,Commercial / Transactional,BOFU,P1,Solution Hub,/ai-financial-assistant,Volume requires GSC / Google Keyword Planner export
+"دستیار مالی هوشمند",فناوری مالی و AI,Commercial,BOFU,P1,Solution Hub,/ai-financial-assistant,Volume requires GSC / Google Keyword Planner export
+"محاسبه دنگ",دنگ و خرج گروهی,Transactional / Commercial,BOFU,P1,Solution Hub,/group-expense-dong,Volume requires GSC / Google Keyword Planner export
+"تقسیم هزینه گروهی",دنگ و خرج گروهی,Commercial,MOFU/BOFU,P1,Solution Hub,/group-expense-dong,Volume requires GSC / Google Keyword Planner export
+"اپلیکیشن دنگ",دنگ و خرج گروهی,Transactional,BOFU,P2,Solution Hub + Article,/group-expense-dong,Volume requires GSC / Google Keyword Planner export
+"مدیریت اهداف مالی",پس‌انداز و اهداف,Commercial,MOFU,P1,Solution Hub,/savings-goals,Volume requires GSC / Google Keyword Planner export
+"اپلیکیشن پس انداز",پس‌انداز و اهداف,Transactional,BOFU,P1,Solution Hub,/savings-goals,Volume requires GSC / Google Keyword Planner export
+"قیمت برنامه مدیریت مالی",تعرفه و خرید,Transactional,BOFU,P1,Pricing,/pricing,Volume requires GSC / Google Keyword Planner export
+"ثبت خودکار پیامک بانکی",پیامک بانکی شتاب,Informational / Commercial,MOFU,P1,Article + Solution,/articles/automatic-bank-sms-tracking,Volume requires GSC / Google Keyword Planner export
+"روش محاسبه دنگ سفر",دنگ و خرج گروهی,Informational,TOFU/MOFU,P1,Article,/articles/group-expense-dong-guide,Volume requires GSC / Google Keyword Planner export
+"آموزش حسابداری شخصی",حسابداری شخصی آنلاین,Informational,TOFU,P2,Article,/articles/personal-accounting-guide,Volume requires GSC / Google Keyword Planner export
+"کاهش هزینه های ماهانه",بودجه‌بندی و کنترل هزینه,Informational,TOFU,P1,Article,/articles/reduce-monthly-expenses-guide,Volume requires GSC / Google Keyword Planner export
+"قانون 50 30 20 چیست",بودجه‌بندی ماهانه,Informational,TOFU,P1,Article,/articles/50-30-20-budget-rule,Volume requires GSC / Google Keyword Planner export
+"صندوق اضطراری چیست",پس‌انداز و امنیت مالی,Informational,TOFU,P1,Article,/articles/emergency-fund-guide,Volume requires GSC / Google Keyword Planner export
+"روش گلوله برفی و بهمن بدهی",مدیریت بدهی,Informational,TOFU/MOFU,P2,Article,/articles/debt-snowball-vs-avalanche,Volume requires GSC / Google Keyword Planner export
+"خرید نقدی یا اقساطی",تصمیم‌گیری مالی,Informational,MOFU,P2,Article,/articles/cash-vs-installment-purchase,Volume requires GSC / Google Keyword Planner export
+"امنیت مالی دیجیتال",امنیت و حریم خصوصی,Informational / Trust,TOFU/MOFU,P2,Article + Privacy,/articles/digital-financial-security-guide,Volume requires GSC / Google Keyword Planner export

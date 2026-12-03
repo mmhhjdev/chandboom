@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { SeoImage } from './SeoImage';
+import { SEOHead } from './SEOHead';
 import MARKETING_IMAGES from '../data/marketingImages.json';
+import { SOLUTION_PAGES } from '../data/solutionPages';
+import { trackEvent } from '../lib/analytics';
 import {
   Zap,
   TrendingUp,
@@ -21,6 +24,78 @@ const LANDING_ARTICLES = (() => {
   return featured.length > 0 ? featured : ARTICLES.slice(0, 3);
 })();
 
+const HOME_STRUCTURED_DATA = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebSite',
+      '@id': 'https://chandboom.ir/#website',
+      url: 'https://chandboom.ir/',
+      name: 'چندبوم',
+      alternateName: ['Chandboom', 'مدیریت مالی هوشمند چندبوم', 'مدیریت مالی شخصی با هوش مصنوعی چندبوم'],
+      description: 'سامانه مدیریت مالی هوشمند و مدیریت مالی شخصی با هوش مصنوعی پیشرفته، ثبت خودکار پیامک بانکی و تحلیل مالی',
+      inLanguage: 'fa-IR',
+      publisher: { '@id': 'https://chandboom.ir/#organization' },
+    },
+    {
+      '@type': 'Organization',
+      '@id': 'https://chandboom.ir/#organization',
+      url: 'https://chandboom.ir/',
+      name: 'چندبوم (Chandboom)',
+      alternateName: ['Chandboom Technologies', 'تیم چندبوم'],
+      logo: {
+        '@type': 'ImageObject',
+        url: 'https://chandboom.ir/logo.png',
+        width: 512,
+        height: 436,
+      },
+      contactPoint: {
+        '@type': 'ContactPoint',
+        contactType: 'Customer Support',
+        email: 'support@chandboom.ir',
+        availableLanguage: ['Persian', 'English'],
+      },
+    },
+    {
+      '@type': 'FinancialService',
+      '@id': 'https://chandboom.ir/#financialservice',
+      name: 'خدمات مالی هوشمند چندبوم',
+      url: 'https://chandboom.ir/',
+      logo: 'https://chandboom.ir/logo.png',
+      description: 'ارائه ابزارهای هوشمند مدیریت مالی شخصی، برنامه‌ریزی مالی و اهداف، تسک‌های روزانه پس‌انداز و ثبت خودکار پیامک بانکی',
+      currenciesAccepted: 'IRR',
+      paymentAccepted: 'کارت به کارت، درگاه شتاب',
+    },
+    {
+      '@type': 'SoftwareApplication',
+      '@id': 'https://chandboom.ir/#software',
+      name: 'چندبوم',
+      alternateName: ['Chandboom', 'مدیریت مالی هوشمند چندبوم', 'مدیریت مالی شخصی با هوش مصنوعی چندبوم'],
+      url: 'https://chandboom.ir/',
+      image: 'https://chandboom.ir/chandboom-smart-personal-finance-hero.jpg',
+      applicationCategory: 'FinanceApplication',
+      operatingSystem: 'Web, Android, iOS, Windows, macOS',
+      browserRequirements: 'Requires JavaScript. Requires HTML5.',
+      inLanguage: ['fa-IR', 'en'],
+      description: 'پلتفرم جامع مدیریت مالی شخصی، ثبت خودکار پیامک بانکی، هوش مصنوعی تحلیل مالی، تسک‌های روزانه پس‌انداز، برنامه‌ریزی مالی و اهداف و چالش ۳۰ روزه مدیریت پول.',
+      offers: {
+        '@type': 'Offer',
+        price: '0',
+        priceCurrency: 'IRR',
+      },
+      featureList: [
+        'ثبت خودکار پیامک بانکی و رسید تراکنش با تایید کاربر',
+        'هوش مصنوعی تحلیل مالی و مشاوره تخصصی بودجه',
+        'چالش ۳۰ روزه مدیریت پول و تسک‌های روزانه پس‌انداز',
+        'برنامه‌ریزی مالی و اهداف به همراه سپر ضد خرید هیجانی',
+        'تایم‌لاین ۳ ماهه و فصلی تراکنش‌ها و گروه‌بندی روزانه',
+        'خروجی حرفه‌ای اکسل با فرمت ارزی، رنگ‌بندی و شیت خلاصه',
+        'محاسبه عادلانه دنگ سفر و رویدادهای گروهی',
+      ],
+    },
+  ],
+};
+
 interface LandingPageProps {
   onEnterApp: () => void;
   onOpenAuth: () => void;
@@ -31,9 +106,8 @@ interface LandingPageProps {
 export const LandingPage: React.FC<LandingPageProps> = ({
   onEnterApp,
   onOpenAuth,
-  onOpenSubscription,
 }) => {
-  const { isAuthenticated, openAuthGuard, openSubscriptionModal, setActiveTab } = useApp();
+  const { isAuthenticated, setActiveTab } = useApp();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [showScrollTop, setShowScrollTop] = useState(false);
 
@@ -50,7 +124,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleLaunchApp = () => {
+  const handleLaunchApp = (location: string = 'hero') => {
+    trackEvent('cta_click', { location, target: 'dashboard' });
     if (setActiveTab) {
       setActiveTab('dashboard');
     }
@@ -58,6 +133,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   };
 
   const handleLaunchDong = () => {
+    trackEvent('cta_click', { location: 'dong_section', target: 'dong' });
     if (setActiveTab) {
       setActiveTab('dong');
     }
@@ -65,6 +141,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   };
 
   const handleOpenSupport = () => {
+    trackEvent('cta_click', { location: 'floating_support', target: 'support' });
     if (setActiveTab) {
       setActiveTab('support');
     }
@@ -103,6 +180,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       className="min-h-screen bg-white text-zinc-900 selection:bg-emerald-600 selection:text-white overflow-x-hidden font-cairo"
       dir="rtl"
     >
+      <SEOHead
+        title="چندبوم | مدیریت مالی هوشمند و مدیریت مالی شخصی با هوش مصنوعی"
+        description="سامانه هوشمند چندبوم (chandboom.ir): مدیریت مالی هوشمند و مدیریت مالی شخصی با هوش مصنوعی پیشرفته، ثبت خودکار پیامک بانکی، تحلیل بودجه ۳ ماه آینده و محاسبه عادلانه دنگ."
+        canonicalPath="/"
+        keywords="مدیریت مالی هوشمند, مدیریت مالی شخصی با هوش مصنوعی, مدیریت مالی شخصی, چندبوم, دستیار مالی هوشمند چندبوم, ثبت خودکار پیامک بانکی, بودجه بندی هوشمند"
+        image="https://chandboom.ir/chandboom-smart-personal-finance-hero.jpg"
+        imageAlt="داشبورد مدیریت مالی هوشمند چندبوم با هوش مصنوعی"
+        imageWidth={1376}
+        imageHeight={768}
+        structuredData={HOME_STRUCTURED_DATA}
+      />
       {/* Soft Emerald Atmospheric Ambient Light Orbs */}
       <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
         <div className="absolute -top-32 -right-32 w-[520px] h-[520px] bg-emerald-200/25 rounded-full blur-[140px]" />
@@ -112,13 +200,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
       {/* TOP NAVIGATION BAR */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-emerald-100/80 shadow-xs transition-all">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
           {/* Right: Brand Logo */}
-          <div className="flex items-center gap-3 cursor-pointer group" onClick={handleLaunchApp}>
+          <div className="flex items-center gap-3 cursor-pointer group shrink-0" onClick={() => handleLaunchApp('header_logo')}>
             <div className="w-11 h-11 rounded-2xl bg-white border border-emerald-500/40 p-1 flex items-center justify-center shadow-md shadow-emerald-700/10 group-hover:scale-105 transition shrink-0">
               <img
                 src="./logo.png"
                 alt="لوگوی رسمی چندبوم"
+                width="44"
+                height="44"
                 onError={(e) => {
                   (e.currentTarget as HTMLImageElement).src = './assets/logo.png';
                 }}
@@ -136,32 +226,35 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
 
           {/* Center: Navigation Links */}
-          <nav className="hidden md:flex items-center gap-8 text-sm font-bold text-zinc-600 font-cairo">
-            <a href="#features" className="hover:text-emerald-700 transition-colors">
-              ویژگی‌ها
-            </a>
-            <a href="#how-it-works" className="hover:text-emerald-700 transition-colors">
-              نحوه کار
-            </a>
-            <a href="#dong" className="hover:text-emerald-700 transition-colors">
+          <nav className="hidden md:flex items-center gap-6 text-sm font-bold text-zinc-600 font-cairo whitespace-nowrap">
+            <Link to="/features" className="hover:text-emerald-700 transition-colors">
+              امکانات
+            </Link>
+            <Link to="/pricing" className="hover:text-emerald-700 transition-colors">
+              تعرفه‌ها
+            </Link>
+            <Link to="/group-expense-dong" className="hover:text-emerald-700 transition-colors">
               مدیریت دنگ
-            </a>
-            <a href="#web-app" className="hover:text-emerald-700 transition-colors">
-              نسخه تحت وب
-            </a>
+            </Link>
+            <Link to="/ai-financial-assistant" className="hover:text-emerald-700 transition-colors">
+              هوش مصنوعی
+            </Link>
             <Link to="/articles" className="hover:text-emerald-700 transition-colors">
               مجله
             </Link>
-            <a href="#faq" className="hover:text-emerald-700 transition-colors">
+            <Link to="/faq" className="hover:text-emerald-700 transition-colors">
               سوالات متداول
-            </a>
+            </Link>
           </nav>
 
           {/* Left: Auth CTA Button */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             <button
-              onClick={onOpenAuth}
-              className="px-6 py-2.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm shadow-md shadow-emerald-700/20 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+              onClick={() => {
+                trackEvent('cta_click', { location: 'header_auth', target: isAuthenticated ? 'dashboard' : 'auth_modal' });
+                onOpenAuth();
+              }}
+              className="px-6 py-2.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm shadow-md shadow-emerald-700/20 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer whitespace-nowrap"
             >
               {isAuthenticated ? 'ورود به پنل' : 'ورود / ثبت‌نام'}
             </button>
@@ -238,7 +331,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div className="p-2.5 rounded-2xl bg-zinc-50 border border-zinc-100 flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-xs">
-                        🍔
+                        <ChandIcon name="card" className="w-4 h-4" />
                       </div>
                       <div>
                         <p className="text-xs font-bold text-zinc-800">غذا و خوراکی</p>
@@ -271,7 +364,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div className="flex justify-between text-zinc-600 font-bold"><span>هزینه:</span><span className="font-mono">۱۲۰,۰۰۰</span></div>
                 </div>
                 <div className="mt-2.5 flex items-center gap-1.5 text-[9px] font-bold">
-                  <button onClick={handleLaunchApp} className="flex-1 py-1 rounded-lg bg-emerald-50 text-emerald-800 hover:bg-emerald-100 text-center transition">
+                  <button onClick={() => handleLaunchApp('hero_floating_card')} className="flex-1 py-1 rounded-lg bg-emerald-50 text-emerald-800 hover:bg-emerald-100 text-center transition cursor-pointer">
                     مشاهده تراکنش‌ها
                   </button>
                 </div>
@@ -330,10 +423,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
             {/* Content Text & Hero CTA (Right in RTL, cols 5) */}
             <div className="order-1 lg:order-2 lg:col-span-5 text-right space-y-6">
-              {/* Badge */}
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold border border-emerald-200/80 shadow-2xs">
-                <ChandIcon name="award" className="w-3.5 h-3.5 text-emerald-600" />
-                <span>نسخه جدید چندبوم با هوش مالی پیشرفته</span>
+              {/* Eyebrow */}
+              <div className="inline-flex items-center gap-2 text-emerald-800 text-xs font-extrabold tracking-wide">
+                <ChandIcon name="award" className="w-4 h-4 text-emerald-600" />
+                <span>نسخه تحت وب چندبوم با هوش مالی پیشرفته</span>
               </div>
 
               {/* Main Headline */}
@@ -341,40 +434,42 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
               {/* Subtitle */}
               <p className="text-base sm:text-lg text-zinc-600 font-medium leading-relaxed">
-                مدیریت هزینه‌ها، اولین قدم بهبود وضعیت مالی شماست؛ همین حالا با نسخه تحت وب شروع کنید:
+                ثبت فوری درآمد و هزینه با پیامک بانکی و دستیار هوش مصنوعی، بودجه‌بندی ماهانه به تومان و تاریخ شمسی، و محاسبه دقیق دنگ گروهی — مستقیم در مرورگر و بدون نیاز به نصب.
               </p>
 
               {/* Dual Action Buttons (No app downloads!) */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 pt-2">
                 <button
-                  onClick={handleLaunchApp}
+                  onClick={() => handleLaunchApp('hero_primary')}
                   className="flex items-center justify-center gap-2 px-8 py-3.5 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm shadow-lg shadow-emerald-700/25 transition-all duration-200 hover:scale-[1.02] cursor-pointer"
                 >
                   <Laptop className="w-4 h-4" />
                   <span>ورود به نسخه تحت وب (رایگان)</span>
                 </button>
 
-                <a
-                  href="#features"
+                <Link
+                  to="/features"
                   className="flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl border-2 border-emerald-700 text-emerald-800 hover:bg-emerald-50 font-bold text-sm transition-all duration-200 cursor-pointer"
                 >
                   <ChandIcon name="arrow-left" className="w-4 h-4" />
                   <span>آشنایی با امکانات</span>
-                </a>
+                </Link>
               </div>
 
-              {/* Social Proof Avatars */}
-              <div className="pt-4 flex items-center gap-3">
-                <div className="flex -space-x-2.5 space-x-reverse">
-                  <img src="/icons3d/vip/avatar-male-256.png" alt="لبخند کاربر راضی چندبوم هنگام بررسی داشبورد مالی‌اش" className="w-10 h-10 rounded-full border-2 border-white object-cover shadow-sm" />
-                  <img src="/icons3d/vip/avatar-female-256.png" alt="کاربری که با دستیار هوشمند چندبوم، پولش را مرتب کرده است" className="w-10 h-10 rounded-full border-2 border-white object-cover shadow-sm" />
-                  <img src="/icons3d/vip/avatar-male-256.png" alt="کاربر چندبوم که هزینه‌های سفر گروهی‌اش را با دنگ تقسیم می‌کند" className="w-10 h-10 rounded-full border-2 border-white object-cover shadow-sm" />
-                  <img src="/icons3d/vip/avatar-female-256.png" alt="کاربر چندبوم با هدف پس‌انداز ماهانه و امید به آینده" className="w-10 h-10 rounded-full border-2 border-white object-cover shadow-sm" />
-                </div>
-                <div>
-                  <span className="font-extrabold text-sm text-emerald-950 block">+۱۲ هزار</span>
-                  <span className="text-xs text-zinc-500 font-medium">کاربر فعال ماهانه</span>
-                </div>
+              {/* Verified Platform Assurances */}
+              <div className="pt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-bold text-zinc-600">
+                <span className="inline-flex items-center gap-1.5">
+                  <ChandIcon name="shield" className="w-4 h-4 text-emerald-600" />
+                  بدون درخواست رمز بانکی
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <ChandIcon name="check-circle" className="w-4 h-4 text-emerald-600" />
+                  واحد تومان و تقویم شمسی
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Globe className="w-4 h-4 text-emerald-600" />
+                  ثبت پایه رایگان و همیشگی
+                </span>
               </div>
             </div>
 
@@ -403,7 +498,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="lg:col-span-4 space-y-6">
               {/* Card 1: امنیت داده‌ها */}
               <div className="p-6 bg-white/95 backdrop-blur-md rounded-3xl shadow-lg border border-emerald-100 hover:shadow-xl transition-all duration-300 text-right space-y-3 group">
-                <div className="w-14 h-14 rounded-2xl from-emerald-600 to-emerald-700 text-white flex items-center justify-center group-hover:scale-105 transition-transform">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-600 to-emerald-700 text-white flex items-center justify-center shadow-md shadow-emerald-600/20 group-hover:scale-105 transition-transform">
                   <ChandIcon name="shield" className="w-7 h-7" />
                 </div>
                 <h3 className="font-extrabold text-lg text-emerald-950">
@@ -416,7 +511,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
               {/* Card 2: کاربردی برای همه */}
               <div className="p-6 bg-white/95 backdrop-blur-md rounded-3xl shadow-lg border border-emerald-100 hover:shadow-xl transition-all duration-300 text-right space-y-3 group">
-                <div className="w-14 h-14 rounded-2xl from-emerald-500 to-emerald-600 text-white flex items-center justify-center group-hover:scale-105 transition-transform">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 to-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-600/20 group-hover:scale-105 transition-transform">
                   <ChandIcon name="users" className="w-7 h-7" />
                 </div>
                 <h3 className="font-extrabold text-lg text-emerald-950">
@@ -450,7 +545,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </p>
 
                   <button
-                    onClick={handleLaunchApp}
+                    onClick={() => handleLaunchApp('features_phone_cta')}
                     className="w-full py-2.5 rounded-xl bg-white text-emerald-800 font-extrabold text-xs shadow-md hover:bg-emerald-50 transition cursor-pointer flex items-center justify-center gap-1.5"
                   >
                     <ChandIcon name="arrow-left" className="w-3.5 h-3.5" />
@@ -492,7 +587,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
               {/* Card 4: تحلیل مالی و هوش مصنوعی */}
               <div className="p-6 bg-white/95 backdrop-blur-md rounded-3xl shadow-lg border border-emerald-100 hover:shadow-xl transition-all duration-300 text-right space-y-3 group">
-                <div className="w-14 h-14 rounded-2xl from-emerald-600 to-emerald-700 text-white flex items-center justify-center group-hover:scale-105 transition-transform">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-600 to-emerald-700 text-white flex items-center justify-center shadow-md shadow-emerald-600/20 group-hover:scale-105 transition-transform">
                   <ChandIcon name="chart" className="w-7 h-7" />
                 </div>
                 <h3 className="font-extrabold text-lg text-emerald-950">
@@ -547,7 +642,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div className="space-y-2 text-xs">
                     <div className="p-3 rounded-2xl bg-zinc-50 border border-zinc-100 flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="text-lg">☕️</span>
+                        <span className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                          <ChandIcon name="card" className="w-3.5 h-3.5" />
+                        </span>
                         <div>
                           <p className="font-bold text-zinc-900">کافه و رستوران</p>
                           <p className="text-[10px] text-zinc-400">۲ نفر</p>
@@ -558,7 +655,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
                     <div className="p-3 rounded-2xl bg-zinc-50 border border-zinc-100 flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="text-lg">🏖️</span>
+                        <span className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                          <Globe className="w-3.5 h-3.5" />
+                        </span>
                         <div>
                           <p className="font-bold text-zinc-900">سفر شمال دوستانه</p>
                           <p className="text-[10px] text-zinc-400">۴ نفر</p>
@@ -569,7 +668,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
                     <div className="p-3 rounded-2xl bg-zinc-50 border border-zinc-100 flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="text-lg">🏠</span>
+                        <span className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                          <ChandIcon name="users" className="w-3.5 h-3.5" />
+                        </span>
                         <div>
                           <p className="font-bold text-zinc-900">شارژ و قبوض ساختمان</p>
                           <p className="text-[10px] text-zinc-400">۸ نفر</p>
@@ -590,67 +691,73 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
             </div>
 
-            {/* Dong Description & Stats Grid (Right in RTL, cols 6) */}
+            {/* Dong Description & Capability Grid (Right in RTL, cols 6) */}
             <div className="order-1 lg:order-2 lg:col-span-6 text-right space-y-6">
               <h2 className="text-3xl sm:text-4xl font-black text-emerald-950">
                 مدیریت <span className="text-emerald-700">خرج‌های جمعی</span> و دونگی
               </h2>
 
               <p className="text-sm sm:text-base text-zinc-600 font-medium leading-relaxed">
-                چه برای یک سفر دوستانه، چه برای خرید گروهی یا تقسیم هزینه‌های روزمره، مدیریت خرج‌های جمعی را ساده و شفاف کنید. با ابزارهای هوشمند چندبوم، به‌راحتی هزینه‌ها را تقسیم کنید، تراکنش‌ها را ثبت نمایید و از درگیری‌های مالی دور بمانید.
+                چه برای یک سفر دوستانه، چه برای خرید گروهی یا تقسیم هزینه‌های روزمره، مدیریت خرج‌های جمعی را ساده و شفاف کنید. با الگوریتم تراز چندبوم، سهم هر فرد را دقیق محاسبه کنید و کمترین تعداد کارت‌به‌کارت تسویه را ببینید.
               </p>
 
-              {/* 4 Stats Grid */}
+              {/* 4 Capability Highlights (factual product specs, no invented user stats) */}
               <div className="grid grid-cols-2 gap-4 pt-2">
                 <div className="p-4 bg-white rounded-2xl shadow-sm border border-emerald-100 flex items-center justify-between">
                   <div className="text-right">
-                    <span className="text-2xl font-black text-emerald-950 block font-mono">+۱۲۵</span>
-                    <span className="text-xs text-zinc-500 font-bold">گروه هم‌خرج</span>
+                    <span className="text-base font-black text-emerald-950 block">۳ روش تقسیم</span>
+                    <span className="text-xs text-zinc-500 font-bold">مساوی، سفارشی و آیتمی</span>
                   </div>
-                  <div className="w-10 h-10 rounded-xl text-emerald-800 flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center">
                     <ChandIcon name="users" className="w-5 h-5" />
                   </div>
                 </div>
 
                 <div className="p-4 bg-white rounded-2xl shadow-sm border border-emerald-100 flex items-center justify-between">
                   <div className="text-right">
-                    <span className="text-2xl font-black text-emerald-950 block font-mono">+۶۸۰</span>
-                    <span className="text-xs text-zinc-500 font-bold">کاربران هم‌خرج</span>
+                    <span className="text-base font-black text-emerald-950 block">حالت خانوادگی</span>
+                    <span className="text-xs text-zinc-500 font-bold">تنظیم ضریب نفرات هر خانواده</span>
                   </div>
-                  <div className="w-10 h-10 rounded-xl text-emerald-800 flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center">
                     <ChandIcon name="award" className="w-5 h-5" />
                   </div>
                 </div>
 
                 <div className="p-4 bg-white rounded-2xl shadow-sm border border-emerald-100 flex items-center justify-between">
                   <div className="text-right">
-                    <span className="text-2xl font-black text-emerald-950 block font-mono">+۲۳۰۰</span>
-                    <span className="text-xs text-zinc-500 font-bold">تراکنش ثبت‌شده</span>
+                    <span className="text-base font-black text-emerald-950 block">دقت ریالی</span>
+                    <span className="text-xs text-zinc-500 font-bold">تراز بدون خطای گردکردن</span>
                   </div>
-                  <div className="w-10 h-10 rounded-xl text-emerald-800 flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center">
                     <ChandIcon name="card" className="w-5 h-5" />
                   </div>
                 </div>
 
                 <div className="p-4 bg-white rounded-2xl shadow-sm border border-emerald-100 flex items-center justify-between">
                   <div className="text-right">
-                    <span className="text-2xl font-black text-emerald-950 block font-mono">۸۷٪</span>
-                    <span className="text-xs text-zinc-500 font-bold">تسویه موفق</span>
+                    <span className="text-base font-black text-emerald-950 block">تسویه کمینه</span>
+                    <span className="text-xs text-zinc-500 font-bold">کاهش انتقال‌های اضافه</span>
                   </div>
-                  <div className="w-10 h-10 rounded-xl text-emerald-800 flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center">
                     <ChandIcon name="check-circle" className="w-5 h-5" />
                   </div>
                 </div>
               </div>
 
-              {/* Action Button */}
-              <div className="pt-2">
+              {/* Action Buttons */}
+              <div className="pt-2 flex flex-wrap items-center gap-3">
                 <button
                   onClick={handleLaunchDong}
                   className="px-8 py-3.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm shadow-md shadow-emerald-700/20 transition-all hover:scale-[1.02] cursor-pointer"
                 >
                   شروع محاسبه دنگ
                 </button>
+                <Link
+                  to="/group-expense-dong"
+                  className="px-6 py-3.5 rounded-full border border-emerald-200 bg-white hover:border-emerald-400 text-emerald-800 font-bold text-sm transition-all"
+                >
+                  راهنمای کامل دنگ گروهی
+                </Link>
               </div>
             </div>
 
@@ -801,7 +908,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 {/* 4 Feature Badges (Pure Web - No app installation) */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2">
                   <button
-                    onClick={handleLaunchApp}
+                    onClick={() => handleLaunchApp('web_app_banner_no_install')}
                     className="flex items-center justify-between p-3.5 rounded-2xl bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/20 transition-all text-right cursor-pointer"
                   >
                     <div>
@@ -812,7 +919,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </button>
 
                   <button
-                    onClick={handleLaunchApp}
+                    onClick={() => handleLaunchApp('web_app_banner_browsers')}
                     className="flex items-center justify-between p-3.5 rounded-2xl bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/20 transition-all text-right cursor-pointer"
                   >
                     <div>
@@ -823,7 +930,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </button>
 
                   <button
-                    onClick={handleLaunchApp}
+                    onClick={() => handleLaunchApp('web_app_banner_cloud')}
                     className="flex items-center justify-between p-3.5 rounded-2xl bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/20 transition-all text-right cursor-pointer"
                   >
                     <div>
@@ -834,7 +941,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </button>
 
                   <button
-                    onClick={handleLaunchApp}
+                    onClick={() => handleLaunchApp('web_app_banner_start')}
                     className="flex items-center justify-between p-3.5 rounded-2xl bg-white text-zinc-900 shadow-lg hover:bg-emerald-50 transition-all text-right cursor-pointer"
                   >
                     <div>
@@ -847,6 +954,44 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
 
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 5.5: راهکارهای تخصصی چندبوم (Commercial Solution Hubs) */}
+      <section id="solutions" className="relative z-10 py-14">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+          <div className="text-center max-w-2xl mx-auto space-y-2">
+            <h2 className="text-2xl sm:text-3xl font-black text-emerald-950">
+              راهکارهای تخصصی مدیریت مالی شخصی در چندبوم
+            </h2>
+            <p className="text-sm text-zinc-600">
+              هر نیاز مالی شما در یک صفحه اختصاصی با ابزار مرتبط و راهنمای عملی پوشش داده شده است:
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {SOLUTION_PAGES.map((sol) => (
+              <Link
+                key={sol.slug}
+                to={sol.path}
+                className="group p-5 rounded-3xl bg-white border border-emerald-100 hover:border-emerald-400 shadow-sm hover:shadow-md transition-all text-right flex flex-col justify-between gap-3"
+              >
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-extrabold text-emerald-700 block">
+                    {sol.primaryKeyword}
+                  </span>
+                  <h3 className="text-base font-black text-emerald-950 group-hover:text-emerald-700 transition-colors">
+                    {sol.navLabel}
+                  </h3>
+                  <p className="text-xs leading-6 text-zinc-600 line-clamp-2">
+                    {sol.description}
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-extrabold text-emerald-700">
+                  مشاهده جزئیات و شروع کار <ChandIcon name="arrow-left" className="w-3.5 h-3.5" />
+                </span>
+              </Link>
+            ))}
           </div>
         </div>
       </section>
@@ -950,6 +1095,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <img
                   src="./logo.png"
                   alt="لوگوی رسمی چندبوم"
+                  width="44"
+                  height="44"
                   onError={(e) => {
                     (e.currentTarget as HTMLImageElement).src = './assets/logo.png';
                   }}
@@ -962,22 +1109,29 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-6 text-xs font-bold text-zinc-600">
-              <a href="#features" className="hover:text-emerald-700 transition">ویژگی‌ها</a>
-              <a href="#how-it-works" className="hover:text-emerald-700 transition">نحوه کار</a>
-              <a href="#dong" className="hover:text-emerald-700 transition">مدیریت دنگ</a>
-              <a href="#web-app" className="hover:text-emerald-700 transition">نسخه تحت وب</a>
-              <a href="#blog" className="hover:text-emerald-700 transition">بلاگ</a>
-              <a href="#faq" className="hover:text-emerald-700 transition">سوالات متداول</a>
-            </div>
+            <nav aria-label="لینک‌های فوتر" className="flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs font-bold text-zinc-600">
+              <Link to="/features" className="hover:text-emerald-700 transition">امکانات</Link>
+              <Link to="/pricing" className="hover:text-emerald-700 transition">تعرفه‌ها</Link>
+              <Link to="/expense-tracker" className="hover:text-emerald-700 transition">مدیریت هزینه</Link>
+              <Link to="/budgeting" className="hover:text-emerald-700 transition">بودجه‌بندی</Link>
+              <Link to="/personal-accounting" className="hover:text-emerald-700 transition">حسابداری شخصی</Link>
+              <Link to="/ai-financial-assistant" className="hover:text-emerald-700 transition">هوش مصنوعی مالی</Link>
+              <Link to="/group-expense-dong" className="hover:text-emerald-700 transition">محاسبه دنگ</Link>
+              <Link to="/savings-goals" className="hover:text-emerald-700 transition">اهداف پس‌انداز</Link>
+              <Link to="/articles" className="hover:text-emerald-700 transition">مجله آموزشی</Link>
+              <Link to="/faq" className="hover:text-emerald-700 transition">سوالات متداول</Link>
+              <Link to="/about" className="hover:text-emerald-700 transition">درباره ما</Link>
+              <Link to="/contact" className="hover:text-emerald-700 transition">تماس با ما</Link>
+              <Link to="/privacy" className="hover:text-emerald-700 transition">حریم خصوصی</Link>
+            </nav>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-between text-xs text-zinc-500 gap-4">
             <p>© {new Date().toLocaleDateString('fa-IR')} تمامی حقوق مادی و معنوی متعلق به سامانه چندبوم می‌باشد.</p>
             <div className="flex items-center gap-2 text-zinc-600 font-mono" dir="ltr">
               <span className="text-[11px] text-zinc-400 font-sans">پشتیبانی و ارتباط مستقیم:</span>
-              <a href="mailto:info.chandboom.app@gmail.com" className="hover:text-emerald-700 font-bold">
-                info.chandboom.app@gmail.com
+              <a href="mailto:support@chandboom.ir" className="hover:text-emerald-700 font-bold">
+                support@chandboom.ir
               </a>
             </div>
           </div>

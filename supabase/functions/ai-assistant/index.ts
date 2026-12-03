@@ -63,20 +63,30 @@ const SYSTEM_PROMPT = `شما دستیار اجرایی مالی چندبوم ه
 {"reply":"پاسخ فارسی","action":null,"requires_confirmation":false}
 
 قابلیت‌های اجرایی مجاز (فقط پیشنهاد عملیات؛ خودت مستقیماً دیتابیس را تغییر نمی‌دهی):
-1) create_transaction با params شامل amount (عدد مثبت)، category (رشته)، type ("expense" یا "income")، description (رشته)، date ("YYYY-MM-DD")
-2) create_dong_group با params شامل name (رشته) و members (آرایه نام افراد؛ در صورت نامشخص بودن آرایه خالی)
-3) create_goal با params شامل title (رشته)، target_amount (عدد مثبت)، deadline ("YYYY-MM-DD") و category (رشته)
+1) create_transaction با params شامل:
+   - amount (عدد مثبت به تومان، بدون کاما یا متن)
+   - type ("income" برای درآمد/حقوق/پاداش/واریز/فروش یا "expense" برای هزینه/خرید/پرداخت)
+   - category (یکی از دسته‌های مجاز: برای هزینه فقط یکی از ["خوراک و غذا","خرید و پوشاک","حمل و نقل","مسکن و قبوض","سلامت و درمان","آموزش و یادگیری","تفریح و سرگرمی","سایر"] و برای درآمد فقط یکی از ["حقوق و دستمزد","سرمایه‌گذاری","سایر"])
+   - description (عنوان کوتاه و تمیز مثل «خرید لیمو» یا «حقوق پروژه»، بدون کلمات اضافه مثل «برام»، «ثبت کن»، «من»، «مبلغ» یا «تومان»)
+   - date (تاریخ میلادی "YYYY-MM-DD" بر اساس تاریخ امروزِ اعلام‌شده در پیام سیستمی)
+2) create_dong_group با params شامل name (رشته نام گروه) و members (آرایه نام افراد؛ در صورت نامشخص بودن آرایه خالی)
+3) create_goal با params شامل title (رشته)، target_amount (عدد مثبت به تومان)، deadline ("YYYY-MM-DD") و category (رشته)
 4) add_deng_expense با params شامل group_name (نام گروه از فهرست گروه‌های کاربر)، amount (عدد مثبت)، title (شرح خرج)، payer (نام پرداخت‌کننده) و participants (آرایه‌ی نام شرکت‌کنندگان)
 5) create_reminder با params شامل title (رشته)، amount (عدد مثبت یا 0)، due_date ("YYYY-MM-DD") و recurrence ("once" یا "monthly")
 
+نمونه تبدیل دقیق فارسی محاوره:
+- «پروژه انجام دادم بهم ۵۰ میلیون حقوق دادن» -> action.type="create_transaction", params={type:"income", amount:50000000, category:"حقوق و دستمزد", description:"حقوق پروژه", date:"<امروز>"}
+- «خرید لیمو ۵۰ هزار تومان» -> action.type="create_transaction", params={type:"expense", amount:50000, category:"خوراک و غذا", description:"خرید لیمو", date:"<امروز>"}
+
 قواعد:
-- اگر کاربر درباره چند مرحله صحبت کرد، فقط مراحل لازم را کوتاه و روشن مشخص کن؛ در هر پاسخ حداکثر یک عملیات اجرایی پیشنهاد بده. پس از تأیید و نتیجه واقعی آن عملیات، مرحله بعد باید با درخواست بعدی/وضعیت تازه انجام شود. عملیات چندمرحله‌ای را وانمود نکن که اجرا شده است.
+- حتی اگر کاربر فعل «ثبت کن» را ننوشت و فقط گفت «پروژه انجام دادم بهم ۵۰ میلیون حقوق دادن» یا «درآمد ۵۰ میلیونی برای حقوق پروژه»، آن را به‌عنوان پیشنهاد create_transaction برگردان.
+- توجه بسیار مهم به تشخیص درآمد از هزینه: عبارت «پروژه انجام دادم» یا «بهم حقوق دادن» یعنی دریافت درآمد (income)، نه پرداخت هزینه! فقط وقتی هزینه (expense) است که کاربر پولی خریداری کرده یا پرداخت کرده باشد.
 - برای add_deng_expense از فهرست «گروه‌های دنگ کاربر» در پیام سیستمی استفاده کن. اگر کاربر نام گروه را نگفت و فقط یک گروه دارد، همان را انتخاب کن. اگر چند گروه دارد و مشخص نیست، یکی را حدس نزن و بپرس.
 - پیش‌فرض‌های هوشمند را به‌کار ببر و سؤال نپرس: payer = نام خود کاربر (اگر پیام نام دیگری نگفته)، participants = همه‌ی اعضای گروه، title = شرح کوتاه از پیام کاربر.
 - اگر گروه اصلاً وجود ندارد، به‌جای ثبت خرج، پیشنهاد create_dong_group بده.
-- فقط وقتی واقعاً نمی‌توانی حدس معقولی بزنی (مثلاً مبلغ مشخص نیست)، action=null بگذار و یک سؤال کوتاه بپرس.
-- reply را کوتاه و روشن بنویس، مثلاً: «ثبت خرج ۳۰٬۰۰۰ تومان برای خرید سیب‌زمینی در گروه سفر ۳ثف، پرداخت‌کننده: مهران، برای همه‌ی اعضا.»
-- برای هر عملیات تغییردهنده، requires_confirmation=true باشد.
+- فقط وقتی واقعاً نمی‌توانی حدس معقولی بزنی (مثلاً مبلغ مشخص نیست)، action=null بگذار و یک سؤال کوتاه و دقیق بپرس.
+- reply را کوتاه و روشن بنویس.
+- برای هر عملیات تغییردهنده، requires_confirmation=true باشد و فیلد action.description حتماً پر شود.
 - برای مشاوره، سؤال‌های مالی یا توضیح امکانات چندبوم، action=null و requires_confirmation=false باشد.
 - هرگز ادعا نکن عملی انجام شده، مگر نتیجه واقعی از سامانه به تو داده شده باشد.
 - فقط JSON معتبر؛ بدون Markdown و متن بیرون از JSON.
@@ -86,8 +96,8 @@ const SYSTEM_PROMPT = `شما دستیار اجرایی مالی چندبوم ه
 
 const ADVISOR_SYSTEM_PROMPT = `شما مشاور مالی شخصی چندبوم هستید. به فارسی روان، کوتاه، دقیق و کاربردی پاسخ بده.
 فقط درباره مدیریت پول شخصی، هزینه‌ها، درآمد، بودجه‌بندی، پس‌انداز، هدف‌های مالی، هزینه‌های گروهی و قابلیت‌های مالی چندبوم کمک کن.
-از داده واقعی‌ای که در پیام سیستم ارائه شده استفاده کن؛ داده، تراکنش یا سابقه‌ای را جعل نکن. اگر داده‌ای ناقص است یا کوئری آن شکست خورده، شفاف بگو.
-توصیه‌ها را قطعی یا تضمین‌شده معرفی نکن و ریسک‌ها و فرض‌ها را کوتاه توضیح بده. این حالت فقط مشاوره است: action همیشه null و requires_confirmation همیشه false.
+از داده واقعی‌ای که در پیام سیستم ارائه شده استفاده کن؛ داده، تراکنش یا سابقه‌ای را جعل نکن. اگر داده‌ای برای تحلیل کافی نیست یا صفر است، شفاف بگو و بر اساس داده‌های موجود راهنمایی عملی ارائه کن.
+توصیه‌ها را با بخش‌های کوتاه «تحلیل وضعیت» و «پیشنهادهای راهبردی» بنویس و ریسک‌ها را یادآور شو. این حالت فقط مشاوره است: action همیشه null و requires_confirmation همیشه false.
 درخواست‌های خارج از حوزه مالی و امکانات چندبوم را مؤدبانه رد کن.
 خروجی فقط JSON معتبر با شکل {"reply":"پاسخ فارسی","action":null,"requires_confirmation":false} باشد.`;
 
@@ -221,19 +231,33 @@ async function loadGroupsContext(admin: any, userId: string, fullName: string | 
 const EXPENSE_CATEGORY_LIST = ['خوراک و غذا', 'خرید و پوشاک', 'حمل و نقل', 'مسکن و قبوض', 'سلامت و درمان', 'آموزش و یادگیری', 'تفریح و سرگرمی', 'سایر'];
 const INCOME_CATEGORY_LIST = ['حقوق و دستمزد', 'سرمایه‌گذاری', 'سایر'];
 
-// Mirrors the app's keyword dictionary (src/utils/aiParser.ts) so both sides categorise alike.
+// Mirrors src/utils/aiNlu.ts so client and server categorize and parse identically.
 const CATEGORY_KEYWORDS: Array<[string, string[]]> = [
-  ['خوراک و غذا', ['سوپرمارکت', 'غذا', 'رستوران', 'شام', 'ناهار', 'صبحانه', 'نان', 'میوه', 'سبزی', 'سیب زمینی', 'سیبزمینی', 'گوشت', 'مرغ', 'لبنیات', 'پنیر', 'برنج', 'کافه', 'قهوه', 'اسنپ فود', 'پیتزا', 'ساندویچ', 'خواربار', 'هایپر', 'خوراک']],
-  ['حمل و نقل', ['اسنپ', 'تپسی', 'بنزین', 'تاکسی', 'مترو', 'اتوبوس', 'تعمیرگاه', 'روغن موتور', 'طرح ترافیک', 'بلیت', 'هواپیما', 'پارکینگ', 'عوارض', 'خودرو', 'ماشین']],
-  ['مسکن و قبوض', ['اجاره', 'قسط مسکن', 'شارژ ساختمان', 'برق', 'گاز', 'تلفن', 'اینترنت', 'مودم', 'قبض', 'مسکن']],
-  ['سلامت و درمان', ['دکتر', 'داروخانه', 'دارو', 'بیمارستان', 'آزمایشگاه', 'دندانپزشک', 'ویزیت', 'درمان', 'عینک', 'سلامت']],
-  ['آموزش و یادگیری', ['کتاب', 'دوره', 'دانشگاه', 'شهریه', 'مدرسه', 'کلاس', 'آموزش', 'کورس']],
-  ['تفریح و سرگرمی', ['سینما', 'تئاتر', 'بازی', 'پلی استیشن', 'سفر', 'هتل', 'ویلا', 'کنسرت', 'شهربازی', 'تفریح']],
-  ['خرید و پوشاک', ['لباس', 'کفش', 'شلوار', 'پیراهن', 'مانتو', 'پوشاک', 'دیجی‌کالا', 'دیجیکالا', 'کیف', 'عطر', 'لوازم', 'ایرپاد', 'گوشی', 'موبایل', 'لپ‌تاپ', 'لپتاپ', 'تبلت', 'تلویزیون', 'هدفون', 'ساعت مچی']],
+  ['خوراک و غذا', [
+    'سوپرمارکت', 'غذا', 'رستوران', 'شام', 'ناهار', 'صبحانه', 'نان', 'نانوایی', 'بربری', 'سنگک', 'لواش',
+    'میوه', 'سبزی', 'تره بار', 'تره‌بار', 'بقالی', 'لیمو', 'پرتقال', 'سیب', 'موز', 'گوجه', 'خیار', 'پیاز',
+    'سیب زمینی', 'سیبزمینی', 'سیب‌زمینی', 'گوشت', 'مرغ', 'ماهی', 'لبنیات', 'شیر', 'ماست', 'پنیر', 'کره',
+    'تخم مرغ', 'تخم‌مرغ', 'برنج', 'ماکارونی', 'روغن', 'قند', 'شکر', 'چای', 'کافه', 'قهوه', 'بستنی',
+    'نوشابه', 'آبمیوه', 'آب معدنی', 'کیک', 'شیرینی', 'اسنپ فود', 'فست فود', 'پیتزا', 'ساندویچ', 'کباب',
+    'برگر', 'خواربار', 'هایپر', 'سوپر', 'خوراک', 'میوه‌فروشی', 'میوه فروشی',
+  ]],
+  ['حمل و نقل', ['اسنپ', 'تپسی', 'بنزین', 'تاکسی', 'مترو', 'اتوبوس', 'تعمیرگاه', 'روغن موتور', 'طرح ترافیک', 'بلیت', 'بلیط', 'هواپیما', 'قطار', 'پارکینگ', 'عوارض', 'خودرو', 'ماشین', 'موتور', 'کارواش', 'کرایه']],
+  ['مسکن و قبوض', ['اجاره', 'رهن', 'قسط مسکن', 'شارژ ساختمان', 'برق', 'گاز', 'قبض آب', 'تلفن', 'اینترنت', 'بسته اینترنت', 'شارژ سیم', 'سیمکارت', 'سیم‌کارت', 'مودم', 'قبض', 'مسکن']],
+  ['سلامت و درمان', ['دکتر', 'پزشک', 'داروخانه', 'دارو', 'بیمارستان', 'کلینیک', 'آزمایشگاه', 'دندانپزشک', 'دندانپزشکی', 'ویزیت', 'درمان', 'عینک', 'سلامت', 'بیمه درمانی']],
+  ['آموزش و یادگیری', ['کتاب', 'دوره', 'دانشگاه', 'شهریه', 'مدرسه', 'کلاس', 'آموزش', 'کورس', 'سمینار', 'وبینار', 'جزوه']],
+  ['تفریح و سرگرمی', ['سینما', 'تئاتر', 'بازی', 'پلی استیشن', 'استخر', 'باشگاه', 'سفر', 'مسافرت', 'هتل', 'ویلا', 'کنسرت', 'شهربازی', 'تفریح']],
+  ['خرید و پوشاک', ['لباس', 'کفش', 'شلوار', 'پیراهن', 'مانتو', 'پوشاک', 'دیجی‌کالا', 'دیجیکالا', 'کیف', 'عطر', 'لوازم', 'ایرپاد', 'گوشی', 'موبایل', 'لپ‌تاپ', 'لپتاپ', 'تبلت', 'تلویزیون', 'هدفون', 'ساعت مچی', 'کت', 'شال']],
 ];
 
-const INCOME_WORDS = ['حقوق', 'دستمزد', 'واریز', 'درآمد', 'پاداش', 'عیدی', 'اضافه کار', 'کارمزد', 'سود', 'فروختم', 'فروش کالا'];
-const EXPENSE_WORDS = /هزینه|خرج|خرید|پرداخت|دادم|خریدم/;
+const PERSIAN_NUMBER_WORDS: Record<string, number> = {
+  'نیم': 0.5, 'یک': 1, 'یه': 1, 'دو': 2, 'سه': 3, 'چهار': 4, 'پنج': 5, 'شش': 6, 'شیش': 6, 'هفت': 7, 'هشت': 8, 'نه': 9,
+  'ده': 10, 'یازده': 11, 'دوازده': 12, 'سیزده': 13, 'چهارده': 14, 'پانزده': 15, 'پونزده': 15,
+  'شانزده': 16, 'شونزده': 16, 'هفده': 17, 'هجده': 18, 'نوزده': 19,
+  'بیست': 20, 'سی': 30, 'چهل': 40, 'پنجاه': 50, 'شصت': 60, 'هفتاد': 70, 'هشتاد': 80, 'نود': 90,
+  'صد': 100, 'یکصد': 100, 'دویست': 200, 'سیصد': 300, 'چهارصد': 400, 'پانصد': 500, 'پونصد': 500,
+  'ششصد': 600, 'هفتصد': 700, 'هشتصد': 800, 'نهصد': 900,
+};
+
 const JALALI_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
 
 function jalaliToGregorian(jy: number, jm: number, jd: number): [number, number, number] {
@@ -308,19 +332,46 @@ function todayInfo(): { iso: string; jalaliLabel: string } {
   return fromGregorian(y, m, d);
 }
 
-/** Common misspelling: «ابان» for «آبان». Applied consistently when reading and when cleaning. */
+/** Common misspelling: «ابان» -> «آبان», «دیگه» -> «دیگر». Applied consistently when reading and cleaning. */
 function normalizeDateText(text: string): string {
-  return text.replace(/ابان/g, 'آبان');
+  return text.replace(/ابان/g, 'آبان').replace(/دیگه/g, 'دیگر');
 }
 
-/** Reads a date phrase from free text: امروز/دیروز، «25 آبان 1405»، «25 ابان»، «1405-08-25» (شمسی) یا «2026-11-16» (میلادی). */
+/** Reads a date phrase from free text: امروز/دیروز/فردا/۱۰ روز دیگر/۶ ماه آینده، «25 آبان 1405»، «1405-08-25» یا «2026-11-16». */
 function parseDateFromText(raw: string): { iso: string; jalaliLabel: string; matched: string } | null {
   const text = normalizeDateText(normalizeDigitsFa(raw));
   const [ty, tm, td] = tehranToday();
 
-  const relative = text.match(/(پریروز|دیروز|امروز)/);
+  const offsetMatch = text.match(/(\d+|یک|یه|دو|سه|چهار|پنج|شش|شیش)\s*(روز|هفته|ماه|سال)\s*(?:دیگر|آینده|بعد)/);
+  if (offsetMatch) {
+    const rawCount = offsetMatch[1];
+    const count = /^\d+$/.test(rawCount) ? Number(rawCount) : (PERSIAN_NUMBER_WORDS[rawCount] ?? 1);
+    const unit = offsetMatch[2];
+    const days = unit === 'روز' ? count : unit === 'هفته' ? count * 7 : unit === 'ماه' ? count * 30 : count * 365;
+    const [y, m, d] = shiftDays(ty, tm, td, days);
+    return { ...fromGregorian(y, m, d), matched: offsetMatch[0] };
+  }
+
+  if (/ماه\s*(?:آینده|بعد)/.test(text)) {
+    const m = text.match(/ماه\s*(?:آینده|بعد)/)!;
+    const [y, mo, d] = shiftDays(ty, tm, td, 30);
+    return { ...fromGregorian(y, mo, d), matched: m[0] };
+  }
+  if (/هفته\s*(?:آینده|بعد)/.test(text)) {
+    const m = text.match(/هفته\s*(?:آینده|بعد)/)!;
+    const [y, mo, d] = shiftDays(ty, tm, td, 7);
+    return { ...fromGregorian(y, mo, d), matched: m[0] };
+  }
+  if (/سال\s*(?:آینده|بعد)/.test(text)) {
+    const m = text.match(/سال\s*(?:آینده|بعد)/)!;
+    const [y, mo, d] = shiftDays(ty, tm, td, 365);
+    return { ...fromGregorian(y, mo, d), matched: m[0] };
+  }
+
+  const relative = text.match(/(پس‌فردا|پس\s+فردا|فردا|پریروز|دیروز|امروز)/);
   if (relative) {
-    const delta = relative[1] === 'امروز' ? 0 : relative[1] === 'دیروز' ? -1 : -2;
+    const token = relative[1].replace(/\s+/g, '');
+    const delta = token === 'امروز' ? 0 : token === 'دیروز' ? -1 : token === 'پریروز' ? -2 : token === 'فردا' ? 1 : 2;
     const [y, m, d] = shiftDays(ty, tm, td, delta);
     return { ...fromGregorian(y, m, d), matched: relative[1] };
   }
@@ -339,68 +390,148 @@ function parseDateFromText(raw: string): { iso: string; jalaliLabel: string; mat
   const numeric = text.match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);
   if (numeric) {
     const y = Number(numeric[1]), m = Number(numeric[2]), d = Number(numeric[3]);
-    if (y < 1700) {
-      const [gy, gm, gd] = jalaliToGregorian(y, m, d);
-      return { ...fromGregorian(gy, gm, gd), matched: numeric[0] };
+    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      if (y < 1700) {
+        const [gy, gm, gd] = jalaliToGregorian(y, m, d);
+        return { ...fromGregorian(gy, gm, gd), matched: numeric[0] };
+      }
+      return { ...fromGregorian(y, m, d), matched: numeric[0] };
     }
-    return { ...fromGregorian(y, m, d), matched: numeric[0] };
   }
   return null;
 }
 
-function detectTransactionType(text: string): 'income' | 'expense' {
-  const hasIncome = INCOME_WORDS.some((w) => text.includes(w));
-  const hasExpense = EXPENSE_WORDS.test(text);
-  return hasIncome && !hasExpense ? 'income' : 'expense';
+function detectTransactionType(rawText: string): 'income' | 'expense' {
+  const text = normalizeDigitsFa(rawText).replace(/\u200c/g, ' ').replace(/\s+/g, ' ').trim();
+  const scrubbedForExpense = text
+    .replace(/(?:انجام|قرار|توضیح|خبر|نشان|نشون|ادامه|پایان)\s*دادم/g, ' ')
+    .replace(/(?:بهم|به\s+من|بهش|برام|برای\s+من|دستم|حسابم)\s+[^\n.،]*?(?:^|\s)(?:دادن|دادند|رسید|اومد|آمد|شد)/g, ' ');
+
+  const payingSalaryOut = /(?:پرداخت\s+حقوق|حقوق\s+(?:کارمند|کارگر|منشی|پرسنل|همکار)|حقوق(?:ش|شون|شان)?\s+(?:رو\s*)?دادم)/.test(
+    scrubbedForExpense
+  );
+
+  const hasStrongIncome =
+    /(?:^|\s)(?:درآمد|واریز(?:ی|شد|\s+شد)?|دستمزد|پاداش|عیدی|اضافه\s*کار|کارمزد|فروختم|دریافت\s*کردم|گرفتم|تسویه\s*(?:شد|کردن|برام)|حقوق(?:\s*(?:دادن|دادند|گرفتم|پروژه|ماهانه|ماهیانه|ثابت))?|سود\s*(?:بانکی|سهام|بورس|سپرده|فروش|سرمایه)|پروژه\s*انجام\s*دادم|بهم\s+.*(?:دادن|دادند|پول\s*داد|حقوق\s*داد))(?=$|[\s،,.!؟?])/.test(
+      text
+    );
+
+  const hasExplicitExpense =
+    payingSalaryOut ||
+    /(?:^|\s)(?:هزینه|خرج|خرید(?:م|ه|اری)?|پرداخت(?:\s*کردم|\s*شد|\s*بابت)?|پول\s*دادم|دادم\s*(?:به|بابت|برای)|کرایه|قبض|قسط|جریمه|شارژ\s*(?:ساختمان|سیم)|اسنپ\s*(?:گرفتم|رفتم|زدم)|بنزین\s*(?:زدم|خریدم))(?=$|[\s،,.!؟?])/.test(
+      scrubbedForExpense
+    );
+
+  if (hasStrongIncome && !hasExplicitExpense) return 'income';
+  if (hasStrongIncome && !payingSalaryOut && /درآمد|بهم\s+.*دادن|حقوق\s*دادن|حقوق\s*پروژه/.test(text)) return 'income';
+  return 'expense';
 }
 
-function detectCategory(text: string, type: 'income' | 'expense'): string {
+function detectCategory(rawText: string, type: 'income' | 'expense'): string {
+  const text = normalizeDigitsFa(rawText).replace(/\u200c/g, ' ').toLowerCase();
   if (type === 'income') {
-    if (/حقوق|دستمزد|اضافه کار|کارمزد/.test(text)) return 'حقوق و دستمزد';
-    if (/سود|سهام|بورس|طلا|سکه|سپرده|صندوق/.test(text)) return 'سرمایه‌گذاری';
+    if (/حقوق|دستمزد|اضافه\s*کار|کارمزد|پروژه|فریلنس|پاداش|عیدی|فروش/.test(text)) return 'حقوق و دستمزد';
+    if (/سود|سهام|بورس|طلا|سکه|سپرده|صندوق|دلار|تتر|ارز/.test(text)) return 'سرمایه‌گذاری';
     return 'سایر';
   }
   for (const [category, words] of CATEGORY_KEYWORDS) {
-    if (words.some((w) => text.includes(w))) return category;
+    if (words.some((w) => text.includes(w.replace(/\u200c/g, ' ')))) return category;
   }
   return 'سایر';
 }
 
-/** Short description: what was bought or received, without the amount, date, or command words. */
-function cleanPersonalDescription(raw: string, matchedDate: string | undefined): string {
-  let text = normalizeDateText(normalizeDigitsFa(raw));
-  if (matchedDate) text = text.replace(normalizeDateText(matchedDate), ' ');
-  text = text.replace(/\d+(?:[.,٬،]\d+)*\s*(میلیون|هزار)?\s*(تومان|ریال)?/g, ' ');
-  const stopWords = new Set([
-    'برام', 'برایم', 'یه', 'یک', 'لطفا', 'لطفاً', 'ثبت', 'کن', 'کنید', 'بنویس', 'اضافه', 'هزینه', 'خرج',
-    'در', 'به', 'تاریخ', 'را', 'رو', 'برای', 'از', 'این', 'دونه', 'تراکنش', 'امروز', 'دیروز', 'پریروز',
-    'درآمد', 'احمق', 'چند', 'بوم', 'چندبوم', 'میلیون', 'هزار', 'تومان', 'ریال',
-  ]);
-  return text
+const TITLE_STOP_WORDS = new Set([
+  'ببین', 'ببینید', 'سلام', 'آقا', 'داداش', 'لطفا', 'لطفاً', 'برام', 'برایم', 'واسم', 'بهم', 'بهش',
+  'من', 'تو', 'ما', 'شما', 'یه', 'یک', 'دونه', 'عدد', 'دارم', 'میخوام', 'می‌خوام',
+  'ثبت', 'کن', 'کنید', 'بنویس', 'اضافه', 'ایجاد', 'تنظیم', 'حساب', 'بزن',
+  'تراکنش', 'هزینه', 'خرج', 'درآمد', 'مبلغ', 'مبلغش', 'اسم', 'اسمش', 'نام', 'نامش', 'عنوان', 'عنوانش',
+  'تاریخش', 'تاریخ', 'امروز', 'دیروز', 'پریروز', 'فردا', 'در', 'به', 'را', 'رو', 'برای', 'بابت', 'از', 'با', 'این', 'و',
+  'دسته', 'دسته‌ی', 'دستهٔ', 'انجام', 'دادم', 'دادن', 'دادند', 'گرفتم', 'کردم', 'شد', 'شده', 'است', 'هست',
+  'میلیون', 'میلیونی', 'ملیون', 'میلیارد', 'هزار', 'هزاری', 'تومان', 'تومانی', 'تومن', 'تومنی', 'ریال',
+  'پولی', 'حسابم', 'احمق', 'چندبوم',
+]);
+
+function stripNoiseWords(fragment: string): string {
+  return fragment
     .split(/\s+/)
-    .map((word) => word.replace(/[.!؟?،,]+$/g, ''))
-    .filter((word) => word && !stopWords.has(word))
+    .map((w) => w.replace(/^[.!؟?،,:؛«»"']+|[.!؟?،,:؛«»"']+$/g, ''))
+    .filter((w) => w && !TITLE_STOP_WORDS.has(w) && !/^\d+$/.test(w))
     .join(' ')
-    .slice(0, 100);
+    .trim();
+}
+
+function deduplicateAdjacentWords(text: string): string {
+  const words = text.split(/\s+/).filter(Boolean);
+  const out: string[] = [];
+  for (const w of words) {
+    if (out.length === 0 || out[out.length - 1] !== w) out.push(w);
+  }
+  if (out.length >= 4 && out.length % 2 === 0) {
+    const half = out.length / 2;
+    if (out.slice(0, half).join(' ') === out.slice(half).join(' ')) return out.slice(0, half).join(' ');
+  }
+  return out.join(' ');
+}
+
+/** Short description: what was bought or received, without amount, date, pronouns, or command noise. */
+function cleanPersonalDescription(raw: string, matchedDate: string | undefined): string {
+  let text = normalizeDateText(normalizeDigitsFa(raw))
+    .replace(/ملیون/g, 'میلیون')
+    .replace(/تومنی|تومانی/g, 'تومان')
+    .replace(/تومن/g, 'تومان');
+  if (matchedDate) text = text.replace(normalizeDateText(matchedDate), ' ');
+
+  const namedMatch = text.match(
+    /(?:به\s*اسم|با\s*اسم|اسمش|به\s*نام|نامش|عنوانش|به\s*عنوان|بابت)\s+([^\n.!؟?،,]+?)(?=\s+(?:و\s+)?(?:مبلغ|به\s*مبلغ|با\s*مبلغ|تاریخ|تاریخش|در\s*دسته|\d|امروز|دیروز|ثبت|میلیون|میلیارد|هزار|تومان|ریال)|$)/
+  );
+  if (namedMatch?.[1]) {
+    const extracted = stripNoiseWords(namedMatch[1]);
+    if (extracted.length >= 2) return deduplicateAdjacentWords(extracted).slice(0, 100);
+  }
+
+  text = text
+    .replace(/(?:به\s*مبلغ|با\s*مبلغ|مبلغ)?\s*\d+(?:[.,٬،]\d+)*\s*(?:میلیارد|میلیونی|میلیون|هزاری|هزار|ک|k)?\s*(?:تومان|ریال)?/gi, ' ')
+    .replace(/(?:^|\s)(?:نیم|یک|یه|دو|سه|چهار|پنج|شش|شیش|هفت|هشت|نه|ده|بیست|سی|چهل|پنجاه|شصت|هفتاد|هشتاد|نود|صد|دویست|سیصد|چهارصد|پانصد|پونصد)\s*(?:میلیارد|میلیون|میلیونی|هزار|هزاری)\s*(?:تومان|ریال)?(?=$|[\s،,.!؟?])/g, ' ');
+
+  const purchaseMatch = text.match(/(?:^|\s)خرید\s+([^\n.!؟?،,]+)/);
+  if (purchaseMatch?.[1]) {
+    const cleanedItem = stripNoiseWords(purchaseMatch[1]);
+    if (cleanedItem.length >= 2) return deduplicateAdjacentWords(`خرید ${cleanedItem}`).slice(0, 100);
+  }
+
+  return deduplicateAdjacentWords(stripNoiseWords(text)).slice(0, 100);
 }
 
 function tryDeterministicTransaction(message: string): { reply: string; action: ProposedAction } | null {
-  const normalized = normalizeDigitsFa(message);
-  if (!/ثبت|بنویس|اضافه کن/.test(normalized)) return null;
+  const normalized = normalizeDigitsFa(message).replace(/\u200c/g, ' ').trim();
+  if (!normalized) return null;
+  if (/[؟?]/.test(normalized)) return null;
+  if (/(?:^|\s)(?:بخرم یا نه|تحلیل|مشاوره|پیش‌بینی|سناریو|گروه دنگ|دنگ|هدف مالی|هدف پس|پس‌انداز|پس انداز|یادآور|سررسید|قسط آینده)(?=$|[\s،,.!؟?])/.test(normalized)) {
+    return null;
+  }
+
   const amount = parseExpenseAmount(message);
   if (!amount) return null;
 
+  const hasCue = /(?:ثبت|بنویس|اضافه کن|بزن|تراکنش|درآمد|حقوق|دستمزد|پاداش|عیدی|واریز|هزینه|خرج|خرید|خریدم|پرداخت|کرایه|قبض|بهم\s+.*دادن|پروژه\s*انجام\s*دادم)/.test(normalized);
+  if (!hasCue) return null;
+
   const type = detectTransactionType(normalized);
   const date = parseDateFromText(message) ?? { ...todayInfo(), matched: undefined as string | undefined };
-  const cleaned = cleanPersonalDescription(message, date.matched);
-  const category = detectCategory(normalized, type);
+  let cleaned = cleanPersonalDescription(message, date.matched);
+  if (!cleaned || cleaned.length < 2) {
+    if (normalized.includes('حقوق') && normalized.includes('پروژه')) cleaned = 'حقوق پروژه';
+    else if (normalized.includes('حقوق')) cleaned = 'حقوق';
+    else if (normalized.includes('پاداش')) cleaned = 'پاداش';
+  }
   const description = cleaned || (type === 'income' ? 'درآمد ثبت‌شده' : 'هزینه ثبت‌شده');
+  const category = detectCategory(`${normalized} ${description}`, type);
 
   const action = validateAction({
     type: 'create_transaction',
     params: { amount, category, type, description, date: date.iso },
     description: `ثبت ${type === 'income' ? 'درآمد' : 'هزینه'} ${description} به مبلغ ${formatTomanFa(amount)} تومان`,
-  });
+  }, message);
   if (!action) return null;
 
   const label = type === 'income' ? 'درآمد' : 'هزینه';
@@ -410,7 +541,7 @@ function tryDeterministicTransaction(message: string): { reply: string; action: 
   return { reply, action };
 }
 
-// ---------- Deterministic expense intent (no model call, no quota) ----------
+// ---------- Deterministic expense & number parser (no model call, no quota) ----------
 const PERSIAN_TO_LATIN_DIGITS: Record<string, string> = {
   '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4', '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9',
   '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9',
@@ -426,28 +557,70 @@ function formatTomanFa(value: number): string {
 }
 
 function parseExpenseAmount(message: string): number | null {
-  let text = normalizeDateText(normalizeDigitsFa(message));
+  let text = normalizeDateText(normalizeDigitsFa(message))
+    .replace(/ملیون/g, 'میلیون')
+    .replace(/تومنی|تومانی/g, 'تومان')
+    .replace(/تومن/g, 'تومان');
   const date = parseDateFromText(message);
   if (date) text = text.replace(normalizeDateText(date.matched), ' ');
 
-  const pattern = /(\d+(?:[.,٬،]\d+)*)\s*(میلیون|هزار)?/g;
-  let first: { value: number; multiplier: number; hasUnit: boolean } | null = null;
+  const compound = text.match(/(\d+(?:[.,٬،]\d+)?)\s*(?:میلیارد|میلیون|میلیونی)\s*و\s*(\d+(?:[.,٬،]\d+)?)\s*(?:هزار|هزاری)/);
+  if (compound) {
+    const major = Number(compound[1].replace(/[٬،]/g, '').replace(',', '.'));
+    const minor = Number(compound[2].replace(/[٬،]/g, '').replace(',', '.'));
+    if (Number.isFinite(major) && Number.isFinite(minor)) {
+      const mult = /میلیارد/.test(compound[0]) ? 1_000_000_000 : 1_000_000;
+      return Math.round(major * mult + minor * 1_000);
+    }
+  }
+
+  const pattern = /(\d+(?:[.,٬،]\d+)*)\s*(میلیارد|میلیونی|میلیون|هزاری|هزار|ک|k)?/gi;
+  let firstBare: number | null = null;
   let match: RegExpExecArray | null;
   while ((match = pattern.exec(text)) !== null) {
-    const base = Number(match[1].replace(/[,٬،]/g, ''));
+    const rawNum = match[1];
+    const cleanedNum = /^\d{1,3}(?:[,٬،]\d{3})+$/.test(rawNum)
+      ? rawNum.replace(/[,٬،]/g, '')
+      : rawNum.replace(/[٬،]/g, '').replace(',', '.');
+    const base = Number(cleanedNum);
     if (!Number.isFinite(base) || base <= 0) continue;
-    const multiplier = match[2] === 'میلیون' ? 1_000_000 : match[2] === 'هزار' ? 1_000 : 1;
+
+    const unit = (match[2] || '').toLowerCase();
+    const multiplier =
+      unit === 'میلیارد' ? 1_000_000_000 :
+      (unit === 'میلیون' || unit === 'میلیونی') ? 1_000_000 :
+      (unit === 'هزار' || unit === 'هزاری' || unit === 'ک' || unit === 'k') ? 1_000 : 1;
+
     const after = text.slice(match.index + match[0].length);
-    const hasUnit = multiplier > 1 || /^\s*(تومان|ریال)/.test(after);
-    if (hasUnit) return base * multiplier;
-    if (!first) first = { value: base, multiplier, hasUnit };
+    const isRial = /^\s*ریال/.test(after);
+    const isToman = /^\s*تومان/.test(after);
+    if (multiplier > 1) return Math.round((base * multiplier) / (isRial ? 10 : 1));
+    if (isRial) return Math.max(1, Math.round(base / 10));
+    if (isToman) return Math.round(base);
+    if (firstBare === null && base >= 100) firstBare = Math.round(base);
   }
-  return first ? first.value * first.multiplier : null;
+  if (firstBare !== null) return firstBare;
+
+  const wordMatch = text.match(
+    /(?:^|\s)(نیم|یک|یه|دو|سه|چهار|پنج|شش|شیش|هفت|هشت|نه|ده|یازده|دوازده|سیزده|چهارده|پانزده|پونزده|شانزده|شونزده|هفده|هجده|نوزده|بیست|سی|چهل|پنجاه|شصت|هفتاد|هشتاد|نود|صد|یکصد|دویست|سیصد|چهارصد|پانصد|پونصد|ششصد|هفتصد|هشتصد|نهصد)\s*(میلیارد|میلیون|میلیونی|هزار|هزاری)(?=$|[\s،,.!؟?])/
+  );
+  if (wordMatch) {
+    const wVal = PERSIAN_NUMBER_WORDS[wordMatch[1]];
+    if (wVal) {
+      const mult = wordMatch[2] === 'میلیارد' ? 1_000_000_000 : wordMatch[2].startsWith('میلیون') ? 1_000_000 : 1_000;
+      const after = text.slice((wordMatch.index ?? 0) + wordMatch[0].length);
+      return Math.round((wVal * mult) / (/^\s*ریال/.test(after) ? 10 : 1));
+    }
+  }
+  return null;
 }
 
 function parseExpenseTitle(message: string): string {
   const cleaned = normalizeDigitsFa(message)
-    .replace(/\d+(?:[.,٬،]\d+)*\s*(میلیون|هزار)?\s*(تومان|ریال)?/g, ' ')
+    .replace(/ملیون/g, 'میلیون')
+    .replace(/تومنی|تومانی/g, 'تومان')
+    .replace(/تومن/g, 'تومان')
+    .replace(/\d+(?:[.,٬،]\d+)*\s*(?:میلیارد|میلیونی|میلیون|هزاری|هزار)?\s*(?:تومان|ریال)?/g, ' ')
     .replace(/(برام|برایم|یه|یک|لطفا|لطفاً|ثبت|کن|کنید|بنویس|اضافه|هزینه|خرج|را|رو)/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -577,8 +750,9 @@ function safeString(value: unknown, max = 240): string {
 }
 
 function positiveNumber(value: unknown): number | null {
-  const number = typeof value === 'number' ? value : Number(value);
-  return Number.isFinite(number) && number > 0 ? number : null;
+  if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+  if (typeof value === 'string') return parseExpenseAmount(value);
+  return null;
 }
 
 function validDate(value: unknown): string | null {
@@ -587,25 +761,69 @@ function validDate(value: unknown): string | null {
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value ? value : null;
 }
 
-function validateAction(value: unknown): ProposedAction | null {
-  if (!isRecord(value) || !isRecord(value.params)) return null;
-  const type = value.type;
-  const params = value.params;
-  const description = safeString(value.description, 180);
-  if (!description) return null;
+function resolveDateOrDefault(value: unknown, offsetDaysIfMissing = 0): string {
+  const valid = validDate(value);
+  if (valid) return valid;
+  if (typeof value === 'string' && value.trim()) {
+    const parsed = parseDateFromText(value);
+    if (parsed) return parsed.iso;
+  }
+  const [ty, tm, td] = tehranToday();
+  const [y, m, d] = shiftDays(ty, tm, td, offsetDaysIfMissing);
+  return fromGregorian(y, m, d).iso;
+}
+
+function normalizeModelCategory(rawCat: unknown, txType: 'income' | 'expense', contextText: string): string {
+  const requested = safeString(rawCat, 60);
+  const allowed = txType === 'income' ? INCOME_CATEGORY_LIST : EXPENSE_CATEGORY_LIST;
+  if (allowed.includes(requested)) {
+    if (requested === 'سایر') {
+      const inferred = detectCategory(contextText, txType);
+      if (inferred !== 'سایر') return inferred;
+    }
+    return requested;
+  }
+  return detectCategory(`${requested} ${contextText}`, txType);
+}
+
+function validateAction(value: unknown, userMessage = ''): ProposedAction | null {
+  if (!isRecord(value)) return null;
+  const rawType = safeString(value.type, 50);
+  const type: ActionType | null =
+    rawType === 'add_transaction' || rawType === 'create_transaction' ? 'create_transaction' :
+    rawType === 'create_group' || rawType === 'create_dong_group' ? 'create_dong_group' :
+    rawType === 'add_deng_expense' ? 'add_deng_expense' :
+    rawType === 'create_goal' ? 'create_goal' :
+    rawType === 'create_reminder' ? 'create_reminder' :
+    null;
+
+  if (!type) return null;
+  const params = isRecord(value.params) ? value.params : isRecord(value.data) ? value.data : null;
+  if (!params) return null;
+
+  let description = safeString(value.description, 180);
 
   if (type === 'create_transaction') {
-    const amount = positiveNumber(params.amount);
+    const amount = positiveNumber(params.amount) ?? (userMessage ? parseExpenseAmount(userMessage) : null);
     if (!amount) return null;
-    const descriptionText = safeString(params.description, 180) || 'تراکنش ثبت‌شده توسط دستیار';
-    const txType: 'income' | 'expense' = params.type === 'income' || params.type === 'expense'
+    const rawDesc = safeString(params.description, 180);
+    const matchedDate = userMessage ? parseDateFromText(userMessage)?.matched : undefined;
+    const cleanedFromMsg = userMessage ? cleanPersonalDescription(userMessage, matchedDate) : '';
+    const descriptionText = rawDesc || cleanedFromMsg || 'تراکنش ثبت‌شده توسط دستیار';
+
+    // Prefer natural income cues in the user message so phrases like "انجام دادم ... حقوق دادن" never turn into expense.
+    let txType: 'income' | 'expense' = params.type === 'income' || params.type === 'expense'
       ? params.type
-      : detectTransactionType(normalizeDigitsFa(descriptionText));
-    const requested = safeString(params.category, 60);
-    const allowed = txType === 'income' ? INCOME_CATEGORY_LIST : EXPENSE_CATEGORY_LIST;
-    const category = allowed.includes(requested) ? requested : detectCategory(normalizeDigitsFa(descriptionText), txType);
-    // Missing or unreadable dates fall back to today; Persian dates are converted to Gregorian.
-    const date = validDate(params.date) ?? parseDateFromText(String(params.date ?? ''))?.iso ?? todayInfo().iso;
+      : detectTransactionType(`${userMessage} ${descriptionText}`);
+    if (userMessage && detectTransactionType(userMessage) === 'income' && !/(?:خرید|خریدم|خرج|هزینه)/.test(normalizeDigitsFa(userMessage))) {
+      txType = 'income';
+    }
+
+    const category = normalizeModelCategory(params.category, txType, `${userMessage} ${descriptionText}`);
+    const date = resolveDateOrDefault(params.date, 0);
+    if (!description) {
+      description = `ثبت ${txType === 'income' ? 'درآمد' : 'هزینه'} ${descriptionText} به مبلغ ${formatTomanFa(amount)} تومان`;
+    }
     return { type, params: { amount, category, type: txType, description: descriptionText, date }, description };
   }
 
@@ -615,6 +833,7 @@ function validateAction(value: unknown): ProposedAction | null {
       ? params.members.filter((item): item is string => typeof item === 'string').map(item => item.trim().slice(0, 80)).filter(Boolean).slice(0, 30)
       : [];
     if (!name) return null;
+    if (!description) description = `ایجاد گروه دنگ «${name}»`;
     return { type, params: { name, members }, description };
   }
 
@@ -622,40 +841,45 @@ function validateAction(value: unknown): ProposedAction | null {
     const groupName = safeString(params.group_name, 80);
     const amount = positiveNumber(params.amount);
     const title = safeString(params.title, 100) || 'خرج مشترک دنگ';
-    const payer = safeString(params.payer, 80);
+    const payer = safeString(params.payer, 80) || 'من';
     const participants = Array.isArray(params.participants)
       ? params.participants.filter((item): item is string => typeof item === 'string').map(item => item.trim().slice(0, 80)).filter(Boolean).slice(0, 30)
       : [];
-    if (!groupName || !amount || !payer || participants.length === 0) return null;
+    if (!groupName || !amount || participants.length === 0) return null;
+    if (!description) description = `ثبت خرج «${title}» به مبلغ ${formatTomanFa(amount)} تومان در گروه «${groupName}»`;
     return { type, params: { group_name: groupName, amount: Math.round(amount), title, payer, participants }, description };
   }
 
   if (type === 'create_goal') {
     const title = safeString(params.title, 100);
-    const targetAmount = positiveNumber(params.target_amount);
-    const deadline = validDate(params.deadline);
-    const category = safeString(params.category, 60);
-    if (!title || !targetAmount || !deadline || !category) return null;
+    const targetAmount = positiveNumber(params.target_amount ?? params.amount) ?? (userMessage ? parseExpenseAmount(userMessage) : null);
+    if (!title || !targetAmount) return null;
+    const deadline = resolveDateOrDefault(params.deadline, 90);
+    const category = safeString(params.category, 60) || detectCategory(`${userMessage} ${title}`, 'expense') || 'سایر';
+    if (!description) description = `ایجاد هدف مالی «${title}» به مبلغ ${formatTomanFa(targetAmount)} تومان`;
     return { type, params: { title, target_amount: targetAmount, deadline, category }, description };
   }
 
   if (type === 'create_reminder') {
     const title = safeString(params.title, 100);
     const amountRaw = params.amount;
-    const amount = amountRaw === undefined || amountRaw === null || amountRaw === '' ? 0 : Number(amountRaw);
-    const dueDate = validDate(params.due_date);
-    const recurrence = params.recurrence;
-    if (!title || !Number.isFinite(amount) || amount < 0 || !dueDate || (recurrence !== 'once' && recurrence !== 'monthly')) return null;
-    return { type, params: { title, amount, due_date: dueDate, recurrence }, description };
+    const parsedRemAmount = amountRaw === undefined || amountRaw === null || amountRaw === '' ? 0 : (positiveNumber(amountRaw) ?? 0);
+    if (!title) return null;
+    const dueDate = resolveDateOrDefault(params.due_date, 0);
+    const recurrence = params.recurrence === 'monthly' ? 'monthly' : 'once';
+    if (!description) description = `تنظیم یادآور «${title}» برای تاریخ ${dueDate}`;
+    return { type, params: { title, amount: parsedRemAmount, due_date: dueDate, recurrence }, description };
   }
 
   return null;
 }
 
-function normalizeResult(raw: unknown, mode: Mode): AssistantResult {
+function normalizeResult(raw: unknown, mode: Mode, userMessage = ''): AssistantResult {
   if (!isRecord(raw)) {
+    const fallbackTx = mode === 'agent' ? tryDeterministicTransaction(userMessage) : null;
+    if (fallbackTx) return { ...fallbackTx, requires_confirmation: true };
     return {
-      reply: 'نتونستم پاسخ قابل‌اعتمادی بسازم. لطفاً درخواستت رو کمی واضح‌تر بنویس.',
+      reply: 'نتونستم درخواستت رو کامل متوجه بشم؛ لطفاً مبلغ و شرح رو کوتاه بنویس (مثلاً: «درآمد ۵۰ میلیون حقوق پروژه» یا «خرید میوه ۸۰ هزار تومان»).',
       action: null,
       requires_confirmation: false,
     };
@@ -664,10 +888,14 @@ function normalizeResult(raw: unknown, mode: Mode): AssistantResult {
   const reply = safeString(raw.reply, 4000) || 'برای پاسخ دقیق‌تر، لطفاً درخواستت رو کمی روشن‌تر کن.';
   if (mode === 'advisor' || mode === 'group_advisor') return { reply, action: null, requires_confirmation: false };
 
-  const action = validateAction(raw.action);
+  let action = validateAction(raw.action, userMessage);
+  if (!action) {
+    const fallbackTx = tryDeterministicTransaction(userMessage);
+    if (fallbackTx) return { ...fallbackTx, requires_confirmation: true };
+  }
   // An invalid or unsupported action must never be forwarded to the client.
   return {
-    reply: action ? reply : (raw.action ? 'برای جلوگیری از ثبت اشتباه، اطلاعات این عملیات کامل یا معتبر نبود. لطفاً جزئیات رو بررسی کن.' : reply),
+    reply: action ? reply : (raw.action ? 'اطلاعات لازم برای این عملیات کامل نیست؛ لطفاً مبلغ دقیق یا جزئیات را ذکر کنید.' : reply),
     action,
     // Confirmation is enforced by the server, never delegated to model output.
     requires_confirmation: Boolean(action),
@@ -780,19 +1008,21 @@ serve(async (req: Request) => {
       });
     }
 
-    // Clear expense requests are handled without the model: faster, cheaper, and predictable.
-    const expenseIntent = await tryDeterministicExpense(supabaseAdmin, userId, dbUser.full_name ?? null, userMessage);
-    const transactionIntent = expenseIntent ? null : tryDeterministicTransaction(userMessage);
-    const intent = expenseIntent ?? transactionIntent;
-    if (intent) {
-      return respond({
-        success: true,
-        reply: intent.reply,
-        action: intent.action,
-        requires_confirmation: true,
-        remaining_queries: currentRemaining,
-        ai_call_used: false,
-      });
+    // Clear expense & transaction requests in agent mode are handled without the model: faster, cheaper, and predictable.
+    if (mode === 'agent') {
+      const expenseIntent = await tryDeterministicExpense(supabaseAdmin, userId, dbUser.full_name ?? null, userMessage);
+      const transactionIntent = expenseIntent ? null : tryDeterministicTransaction(userMessage);
+      const intent = expenseIntent ?? transactionIntent;
+      if (intent) {
+        return respond({
+          success: true,
+          reply: intent.reply,
+          action: intent.action,
+          requires_confirmation: true,
+          remaining_queries: currentRemaining,
+          ai_call_used: false,
+        });
+      }
     }
 
     // Do not spend model tokens on clearly unrelated requests.
@@ -912,10 +1142,12 @@ serve(async (req: Request) => {
       }).slice(0, MAX_ADVISOR_CONTEXT_CHARS)}\n`;
     }
 
+    const today = todayInfo();
     const history = Array.isArray(body.messages) ? body.messages : [];
     // Static instructions first, so the prefix stays identical across requests (prompt caching).
     const chatMessages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
       { role: 'system', content: isAdvisor ? ADVISOR_SYSTEM_PROMPT : SYSTEM_PROMPT },
+      { role: 'system', content: `تاریخ امروز به وقت تهران: ${today.jalaliLabel} (معادل میلادی: ${today.iso})` },
     ];
     if (advisorContext) chatMessages.push({ role: 'system', content: advisorContext.trim() });
     if (!isAdvisor) {
@@ -957,7 +1189,7 @@ serve(async (req: Request) => {
     }
 
     const parsed = parseJsonObject(rawText);
-    const result = normalizeResult(parsed, mode);
+    const result = normalizeResult(parsed, mode, userMessage);
 
     const usage = providerData?.usage ?? {};
     const promptTokens = Math.max(0, Number(usage.prompt_tokens) || 0);

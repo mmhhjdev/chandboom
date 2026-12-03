@@ -5,52 +5,18 @@ import {
   AIBudgetAlert,
   Transaction,
 } from '../types';
-import { toEnglishDigits } from './formatters';
 import { sanitizeAIPrompt } from './security';
 import { processFinancialAI } from '../services/aiService';
+import {
+  parseFlexibleAmount,
+  detectTransactionType,
+  detectCategory,
+  cleanPersonalDescription,
+  parseDateFromText,
+} from './aiNlu';
 
-const CATEGORY_KEYWORDS: Partial<Record<TransactionCategory, string[]>> = {
-  'خوراک و غذا': [
-    'سوپرمارکت', 'غذا', 'رستوران', 'شام', 'ناهار', 'صبحانه', 'نان', 'میوه', 'گوشت', 'مرغ',
-    'کافه', 'قهوه', 'اسنپ فود', 'پیتزا', 'ساندویچ', 'سوپر', 'خواربار', 'هایپر'
-  ],
-  'خرید و پوشاک': [
-    'لباس', 'کفش', 'شلوار', 'پیراهن', 'مانتو', 'پوشاک', 'دیجیکالا', 'خرید', 'کیف', 'عطر', 'لوازم'
-  ],
-  'حمل و نقل': [
-    'اسنپ', 'تپسی', 'بنزین', 'تاکسی', 'مترو', 'اتوبوس', 'تعمیرگاه', 'روغن موتور', 'طرح ترافیک', 'بلیت', 'هواپیما'
-  ],
-  'مسکن و قبوض': [
-    'اجاره', 'قسط مسکن', 'شارژ ساختمان', 'برق', 'آب', 'گاز', 'تلفن', 'اینترنت', 'مودم', 'قبض'
-  ],
-  'سلامت و درمان': [
-    'دکتر', 'داروخانه', 'دارو', 'بیمارستان', 'آزمایشگاه', 'دندانپزشکی', 'ویزیت', 'درمان', 'عینک'
-  ],
-  'آموزش و یادگیری': [
-    'کتاب', 'دوره', 'دانشگاه', 'شهریه', 'مدرسه', 'کلاس', 'آموزش', 'پادکست', 'یوتیوب'
-  ],
-  'تفریح و سرگرمی': [
-    'سینما', 'تئاتر', 'بازی', 'پلی استیشن', 'سفر', 'هتل', 'ویلا', 'کنسرت', 'شهربازی'
-  ],
-  'سرمایه‌گذاری': [
-    'سهام', 'بورس', 'طلا', 'سکه', 'دلار', 'تتر', 'ارز دیجیتال', 'ارزدیجیتال', 'صندوق', 'سپرده'
-  ],
-  'حقوق و دستمزد': [
-    'حقوق', 'دستمزد', 'واریز حقوق', 'پاداش', 'عیدی', 'اضافه کار', 'کارمزد', 'فروش'
-  ],
-  'سایر': [],
-};
-
-export function autoCategorize(text: string): TransactionCategory {
-  const lower = text.toLowerCase();
-  for (const [category, keywords] of Object.entries(CATEGORY_KEYWORDS) as [TransactionCategory, string[]][]) {
-    for (const kw of keywords) {
-      if (lower.includes(kw)) {
-        return category;
-      }
-    }
-  }
-  return 'سایر';
+export function autoCategorize(text: string, type: TransactionType = detectTransactionType(text)): TransactionCategory {
+  return detectCategory(text, type);
 }
 
 export function isGreetingOrSmallTalk(text: string): boolean {
@@ -89,7 +55,7 @@ export function generateGreetingResponse(text: string, userName?: string): strin
 من «دستیار هوشمند چندبوم» هستم، دستیار اختصاصی مدیریت مالی و تحلیل بودجه شما.
 
 می‌توانید برای شروع یکی از کارهای زیر را انجام دهید:
-• ثبت سریع تراکنش به زبان محاوره (مثلاً بنویسید: «خرید ۲۵۰۰ هزار تومان ساندویچ» یا «واریز ۵۰ میلیون تومان حقوق»)
+• ثبت سریع تراکنش به زبان محاوره (مثلاً بنویسید: «خرید لیمو ۵۰ هزار تومان» یا «درآمد ۵۰ میلیون حقوق پروژه»)
 • تحلیل وضعیت بودجه: بپرسید «برام تحلیل کن که تا چند ماه آینده میتونم چیکار بکنم»
 • بررسی خریدهای جدید: از من بپرسید «فلان کالا رو بخرم یا نه؟» تا با سپر ضد خرید تکانه‌ای ارزش زمانی‌اش را بسنجیم.
 
@@ -97,36 +63,7 @@ export function generateGreetingResponse(text: string, userName?: string): strin
 }
 
 export function parsePersianAmount(text: string): number {
-  const normalized = toEnglishDigits(text).toLowerCase();
-
-  // Pattern 1: X میلیون یا X ملیون (e.g. 50 میلیون -> 50,000,000 | 3.5 میلیون -> 3,500,000)
-  const millionMatch = normalized.match(/(\d+(?:\.\d+)?)\s*(?:میلیون|ملیون)/);
-  if (millionMatch) {
-    const val = parseFloat(millionMatch[1]);
-    return Math.round(val * 1000000);
-  }
-
-  // Pattern 2: X هزار (e.g. 2500 هزار تومان -> 2,500,000 | 450 هزار -> 450,000)
-  const thousandMatch = normalized.match(/(\d+(?:\.\d+)?)\s*(?:هزار|ک|k)/);
-  if (thousandMatch) {
-    const val = parseFloat(thousandMatch[1]);
-    return Math.round(val * 1000);
-  }
-
-  // Pattern 3: Explicit Rial amounts (convert to Toman by dividing by 10)
-  const rialMatch = normalized.match(/(\d{1,3}(?:,\d{3})+|\d{4,12})\s*ریال/);
-  if (rialMatch) {
-    const rawRial = parseInt(rialMatch[1].replace(/,/g, ''), 10);
-    return Math.round(rawRial / 10);
-  }
-
-  // Pattern 4: Raw numbers with thousand separators (e.g. 2,500,000 or 500000)
-  const digitsMatch = normalized.replace(/,/g, '').match(/\b(\d{4,12})\b/);
-  if (digitsMatch) {
-    return parseInt(digitsMatch[1], 10);
-  }
-
-  return 0;
+  return parseFlexibleAmount(text);
 }
 
 /**
@@ -139,61 +76,15 @@ export function parsePersianSmartNLU(input: string): {
   bank?: string | null;
 } {
   const clean = sanitizeAIPrompt(input).safePrompt;
-  const lower = clean.toLowerCase();
+  const type = detectTransactionType(clean);
+  const amount = parseFlexibleAmount(clean);
+  const dateInfo = parseDateFromText(clean);
+  let cleanTitle = cleanPersonalDescription(clean, dateInfo?.matched);
 
-  // 1. Detect Type
-  let type: TransactionType = 'expense';
-  if (
-    lower.includes('واریز') ||
-    lower.includes('حقوق') ||
-    lower.includes('دستمزد') ||
-    lower.includes('پاداش') ||
-    lower.includes('سود') ||
-    lower.includes('دریافت') ||
-    lower.includes('درآمد') ||
-    lower.includes('شارژ شد')
-  ) {
-    type = 'income';
-  } else if (
-    lower.includes('خرید') ||
-    lower.includes('خرج') ||
-    lower.includes('پرداخت') ||
-    lower.includes('برداشت') ||
-    lower.includes('کرایه') ||
-    lower.includes('بنزین')
-  ) {
-    type = 'expense';
-  }
-
-  // 2. Detect Amount accurately
-  const amount = parsePersianAmount(clean);
-
-  // 3. Extract Clean Title (Core item/source name)
-  let cleanTitle = clean;
-
-  // Remove common prefix verbs
-  cleanTitle = cleanTitle.replace(/^(?:ثبت\s*کن|بنویس|لطفاً\s*ثبت\s*کن|ثبت|خرید|خریدم|پرداخت|واریز\s*شد|واریز|خرج|هزینه|بابت)\s+/i, '');
-
-  // Remove amount patterns and units from the string
-  cleanTitle = cleanTitle
-    .replace(/[۰-۹0-9]+(?:\.[۰-۹0-9]+)?\s*(?:میلیون|ملیون|هزار|تومان|تومن|ریال)/gi, ' ')
-    .replace(/[۰-۹0-9,،]+\s*(?:تومان|تومن|ریال)?/gi, ' ')
-    .replace(/\b(?:تومان|تومن|ریال|هزار|میلیون|ملیون|مبلغ|برای|یک|یه|عدد|عدد|بابت)\b/gi, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  // If title was completely stripped, fallback gracefully to contextual default
   if (!cleanTitle || cleanTitle.length < 2) {
-    if (lower.includes('ساندویچ')) cleanTitle = 'ساندویچ';
-    else if (lower.includes('حقوق')) cleanTitle = 'حقوق ماهانه';
-    else if (lower.includes('پیتزا')) cleanTitle = 'پیتزا';
-    else if (lower.includes('بنزین')) cleanTitle = 'بنزین';
-    else if (lower.includes('اسنپ')) cleanTitle = 'اسنپ';
-    else if (lower.includes('قهوه')) cleanTitle = 'قهوه';
-    else cleanTitle = type === 'income' ? 'واریزی درآمد' : 'خرید روزمره';
+    cleanTitle = type === 'income' ? 'درآمد ثبت‌شده' : 'خرید روزمره';
   }
 
-  // 4. Detect Bank if present
   let bank: string | null = null;
   const banks = ['سامان', 'ملت', 'ملی', 'بلو', 'رسالت', 'پاسارگاد', 'صادرات', 'تجارت', 'سپه', 'آینده', 'پارسیان', 'شهر'];
   for (const b of banks) {
@@ -213,40 +104,20 @@ export function parsePersianSmartNLU(input: string): {
 
 export function parseTransactionLocally(input: string): ParsedAITransaction {
   const clean = sanitizeAIPrompt(input).safePrompt;
-  const lower = clean.toLowerCase();
-
-  // Detect Type
-  let type: TransactionType = 'expense';
-  if (
-    lower.includes('حقوق') ||
-    lower.includes('واریز شد') ||
-    lower.includes('دریافت') ||
-    lower.includes('پاداش') ||
-    lower.includes('سود') ||
-    lower.includes('فروختم') ||
-    lower.includes('درآمد')
-  ) {
-    type = 'income';
-  }
-
-  // Detect Amount
-  const amount = parsePersianAmount(clean);
-
-  // Detect Category
-  const category = autoCategorize(clean);
-
-  // Date defaults to today
-  const date = new Date().toISOString();
-
-  // Description
-  const description = clean.length > 50 ? clean.substring(0, 50) + '...' : clean;
+  const type = detectTransactionType(clean);
+  const amount = parseFlexibleAmount(clean);
+  const category = detectCategory(clean, type);
+  const dateInfo = parseDateFromText(clean);
+  const date = dateInfo ? new Date(`${dateInfo.iso}T12:00:00`).toISOString() : new Date().toISOString();
+  const cleanTitle = cleanPersonalDescription(clean, dateInfo?.matched);
+  const description = cleanTitle || (clean.length > 50 ? clean.substring(0, 50) + '...' : clean);
 
   const missingFields: string[] = [];
   if (amount <= 0) missingFields.push('مبلغ تراکنش');
 
   let clarificationPrompt: string | undefined;
   if (amount <= 0) {
-    clarificationPrompt = 'متوجه مبلغ تراکنش نشدم؛ لطفاً مبلغ را به تومان یا میلیون تومان (مثلاً ۵۰۰ هزار تومان یا ۱.۲ میلیون) ذکر بفرمایید.';
+    clarificationPrompt = 'متوجه مبلغ تراکنش نشدم؛ لطفاً مبلغ را به تومان یا میلیون تومان (مثلاً ۵۰۰ هزار تومان یا ۵۰ میلیون) ذکر بفرمایید.';
   }
 
   return {

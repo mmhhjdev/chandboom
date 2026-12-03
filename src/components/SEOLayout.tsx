@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-
+import { SOLUTION_PAGES } from '../data/solutionPages';
 import { ChandIcon } from './icons/ChandIcon';
 
 interface SEOLayoutProps {
@@ -10,13 +10,14 @@ interface SEOLayoutProps {
 export const SEOLayout: React.FC<SEOLayoutProps> = ({ children }) => {
   return (
     <div className="min-h-screen bg-[#F8FAF9] dark:bg-[#070B09] text-zinc-900 dark:text-zinc-100 flex flex-col font-cairo selection:bg-emerald-600 selection:text-white" dir="rtl">
-      {/* Top Navbar */}
       <header className="sticky top-0 z-40 bg-white/80 dark:bg-[#090E0C]/80 backdrop-blur-md border-b border-[#E2E8E4] dark:border-[#1A2621]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2.5">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
+          <Link to="/" className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
             <img
               src="/logo.png"
               alt="لوگوی چندبوم"
+              width={32}
+              height={32}
               className="w-8 h-8 object-contain"
               onError={(e) => {
                 (e.currentTarget as HTMLImageElement).src = './logo.png';
@@ -27,30 +28,28 @@ export const SEOLayout: React.FC<SEOLayoutProps> = ({ children }) => {
             </span>
           </Link>
 
-          {/* Navigation links */}
-          <nav className="hidden md:flex items-center gap-6 text-xs font-bold">
-            <Link to="/features" className="text-zinc-600 dark:text-zinc-300 hover:text-emerald-600 dark:hover:text-emerald-400 transition">
+          <nav aria-label="ناوبری اصلی" className="hidden md:flex items-center gap-6 text-xs font-bold">
+            <Link to="/features" className="text-zinc-600 dark:text-zinc-300 hover:text-emerald-600 dark:hover:text-emerald-400 transition whitespace-nowrap shrink-0">
               امکانات
             </Link>
-            <Link to="/pricing" className="text-zinc-600 dark:text-zinc-300 hover:text-emerald-600 dark:hover:text-emerald-400 transition">
+            <Link to="/pricing" className="text-zinc-600 dark:text-zinc-300 hover:text-emerald-600 dark:hover:text-emerald-400 transition whitespace-nowrap shrink-0">
               تعرفه‌ها
             </Link>
-            <Link to="/articles" className="text-zinc-600 dark:text-zinc-300 hover:text-emerald-600 dark:hover:text-emerald-400 transition">مجله مالی</Link>
-            <Link to="/faq" className="text-zinc-600 dark:text-zinc-300 hover:text-emerald-600 dark:hover:text-emerald-400 transition">
+            <Link to="/articles" className="text-zinc-600 dark:text-zinc-300 hover:text-emerald-600 dark:hover:text-emerald-400 transition whitespace-nowrap shrink-0">
+              مجله مالی
+            </Link>
+            <Link to="/faq" className="text-zinc-600 dark:text-zinc-300 hover:text-emerald-600 dark:hover:text-emerald-400 transition whitespace-nowrap shrink-0">
               سوالات متداول
             </Link>
-            <Link to="/about" className="text-zinc-600 dark:text-zinc-300 hover:text-emerald-600 dark:hover:text-emerald-400 transition">
+            <Link to="/about" className="text-zinc-600 dark:text-zinc-300 hover:text-emerald-600 dark:hover:text-emerald-400 transition whitespace-nowrap shrink-0">
               درباره ما
-            </Link>
-            <Link to="/contact" className="text-zinc-600 dark:text-zinc-300 hover:text-emerald-600 dark:hover:text-emerald-400 transition">
-              تماس با ما
             </Link>
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             <Link
               to="/"
-              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition shadow-sm cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition shadow-sm cursor-pointer whitespace-nowrap shrink-0"
             >
               <ChandIcon name="ai" className="w-3.5 h-3.5" />
               <span>ورود به سامانه</span>
@@ -59,49 +58,49 @@ export const SEOLayout: React.FC<SEOLayoutProps> = ({ children }) => {
         </div>
       </header>
 
-      {/* Main Page Content */}
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-10">
         {children}
       </main>
 
-      {/* Shared Footer */}
       <footer className="border-t border-[#E2E8E4] dark:border-[#1A2621] bg-white dark:bg-[#0A100D] py-10 text-xs text-zinc-500 font-cairo">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mb-8">
             <div className="col-span-2 md:col-span-1">
               <div className="flex items-center gap-2 mb-3">
-                <img src="/logo.png" alt="چندبوم" className="w-6 h-6 object-contain" />
+                <img src="/logo.png" alt="چندبوم" width={24} height={24} className="w-6 h-6 object-contain" />
                 <span className="font-brand font-bold text-base text-zinc-900 dark:text-white">
                   چندبوم (Chandboom)
                 </span>
               </div>
               <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed mb-3">
-                سامانه هوشمند مدیریت مالی شخصی، ثبت خودکار پیامک بانکی، هوش مصنوعی تحلیل بودجه و تقسیم عادلانه دنگ سفر.
+                سامانه هوشمند مدیریت مالی شخصی، ثبت پیامک بانکی، بودجه‌بندی، حسابداری شخصی و تقسیم عادلانه دنگ سفر.
               </p>
-              <div className="flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-bold">
+              <Link to="/privacy" className="inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-bold hover:underline">
                 <ChandIcon name="shield" className="w-4 h-4" />
-                <span>حفاظت از حریم خصوصی و امنیت داده‌ها</span>
-              </div>
+                <span>حریم خصوصی و امنیت داده‌ها</span>
+              </Link>
             </div>
 
             <div>
-              <h4 className="font-bold text-zinc-900 dark:text-zinc-200 mb-3 text-xs">صفحات اصلی</h4>
+              <h4 className="font-bold text-zinc-900 dark:text-zinc-200 mb-3 text-xs">ابزارها و راهکارها</h4>
               <ul className="space-y-2">
-                <li>
-                  <Link to="/" className="hover:text-emerald-500 transition">داشبورد و ورود</Link>
-                </li>
-                <li>
-                  <Link to="/features" className="hover:text-emerald-500 transition">قابلیت‌ها و امکانات</Link>
-                </li>
-                <li>
-                  <Link to="/pricing" className="hover:text-emerald-500 transition">طرح‌ها و قیمت‌گذاری</Link>
-                </li>
+                {SOLUTION_PAGES.map((sol) => (
+                  <li key={sol.slug}>
+                    <Link to={sol.path} className="hover:text-emerald-500 transition">{sol.navLabel}</Link>
+                  </li>
+                ))}
               </ul>
             </div>
 
             <div>
-              <h4 className="font-bold text-zinc-900 dark:text-zinc-200 mb-3 text-xs">پشتیبانی و راهنما</h4>
+              <h4 className="font-bold text-zinc-900 dark:text-zinc-200 mb-3 text-xs">راهنما و معرفی</h4>
               <ul className="space-y-2">
+                <li>
+                  <Link to="/features" className="hover:text-emerald-500 transition">امکانات و قابلیت‌ها</Link>
+                </li>
+                <li>
+                  <Link to="/pricing" className="hover:text-emerald-500 transition">طرح‌ها و قیمت‌گذاری</Link>
+                </li>
                 <li>
                   <Link to="/articles" className="hover:text-emerald-500 transition">مجله و مقالات مالی</Link>
                 </li>
@@ -109,22 +108,27 @@ export const SEOLayout: React.FC<SEOLayoutProps> = ({ children }) => {
                   <Link to="/faq" className="hover:text-emerald-500 transition">سوالات متداول (FAQ)</Link>
                 </li>
                 <li>
-                  <Link to="/contact" className="hover:text-emerald-500 transition">تماس با پشتیبانی</Link>
-                </li>
-                <li>
-                  <Link to="/about" className="hover:text-emerald-500 transition">داستان و تیم چندبوم</Link>
+                  <Link to="/about" className="hover:text-emerald-500 transition">درباره ما</Link>
                 </li>
               </ul>
             </div>
 
             <div>
-              <h4 className="font-bold text-zinc-900 dark:text-zinc-200 mb-3 text-xs">ارتباط با ما</h4>
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mb-2">
+              <h4 className="font-bold text-zinc-900 dark:text-zinc-200 mb-3 text-xs">ارتباط و اعتماد</h4>
+              <ul className="space-y-2 mb-3">
+                <li>
+                  <Link to="/contact" className="hover:text-emerald-500 transition">تماس با پشتیبانی</Link>
+                </li>
+                <li>
+                  <Link to="/privacy" className="hover:text-emerald-500 transition">حریم خصوصی و قوانین</Link>
+                </li>
+              </ul>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mb-1">
                 پاسخگویی روزانه از ساعت ۸ الی ۲۲
               </p>
-              <p className="text-[11px] text-zinc-700 dark:text-zinc-300 font-mono" dir="ltr">
+              <a href="mailto:support@chandboom.ir" className="text-[11px] text-zinc-700 dark:text-zinc-300 font-mono hover:text-emerald-600" dir="ltr">
                 support@chandboom.ir
-              </p>
+              </a>
             </div>
           </div>
 

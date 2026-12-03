@@ -77,8 +77,8 @@ export const FloatingAIAssistant: React.FC = () => {
   }, [messages]);
 
   const presetQuestions = [
-    'ثبت کن ۵۰ هزار تومن قهوه',
-    'حقوق پروژه ۲۵ میلیونی در تاریخ ۲۵ مهر',
+    'پروژه انجام دادم بهم ۵۰ میلیون حقوق دادن',
+    'خرید لیمو ۵۰ هزار تومان',
     'برام تحلیل کن که تا چند ماه آینده میتونم چیکار بکنم',
     'وضعیت مصرف سقف بودجه چطوره؟',
   ];
@@ -95,11 +95,10 @@ export const FloatingAIAssistant: React.FC = () => {
     onResult: (transcript, isFinal) => {
       setInput(transcript);
       if (isFinal) {
-        setNotice(`✅ دریافت شد: «${transcript}»`);
+        setNotice('✅ متن صدا در کادر قرار گرفت؛ پس از بررسی دکمه ارسال را بزنید.');
         setTimeout(() => {
           setNotice(null);
-          handleSendMessage(transcript);
-        }, 500);
+        }, 3500);
       }
     },
     onError: (err) => {
@@ -222,8 +221,8 @@ export const FloatingAIAssistant: React.FC = () => {
           title: params.title || 'یادآور مالی هوشمند',
           amount: remAmount,
           due_date: params.due_date || new Date().toISOString().split('T')[0],
-          recurrence: params.recurrence || 'once',
-          category: params.category || 'قبوض',
+          recurrence: params.recurrence === 'monthly' ? 'monthly' : 'once',
+          category: 'مسکن و قبوض',
           is_paid: false,
         });
         setMessages((prev) => [
@@ -510,11 +509,11 @@ export const FloatingAIAssistant: React.FC = () => {
                 <div
                   className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] shrink-0 ${
                     m.sender === 'assistant'
-                      ? 'bg-emerald-700 text-white font-mono font-bold'
+                      ? 'bg-transparent'
                       : 'bg-zinc-800 text-white'
                   }`}
                 >
-                  {m.sender === 'assistant' ? 'AI' : <ChandIcon name="user" className="w-3.5 h-3.5" />}
+                  {m.sender === 'assistant' ? <ChandMascot size={20} /> : <ChandIcon name="user" className="w-3.5 h-3.5" />}
                 </div>
 
                 <div
@@ -631,30 +630,102 @@ export const FloatingAIAssistant: React.FC = () => {
                 )}
 
                 {/* Details depending on action type */}
-                {pendingAction.type === 'create_transaction' && (
-                  <div className="bg-[#0D1814] p-2.5 rounded-xl border border-emerald-800/50 space-y-1.5 text-xs">
-                    <div className="flex justify-between">
+                {(pendingAction.type === 'create_transaction' || pendingAction.type === 'add_transaction') && (
+                  <div className="bg-[#0D1814] p-2.5 rounded-xl border border-emerald-800/50 space-y-2 text-xs">
+                    <div className="flex items-center justify-between">
                       <span className="text-zinc-400">نوع تراکنش:</span>
-                      <span className="font-bold text-white">
-                        {String(pendingAction.params.type).includes('income') ? '🟢 درآمد (واریز)' : '🔴 هزینه (پرداخت)'}
-                      </span>
+                      <div className="inline-flex rounded-lg bg-zinc-900 p-0.5 text-[10px] font-bold">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPendingAction((prev) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    params: { ...prev.params, type: 'expense' },
+                                    data: { ...prev.data, type: 'expense' },
+                                  }
+                                : prev
+                            )
+                          }
+                          className={`px-2 py-0.5 rounded-md cursor-pointer ${
+                            !String(pendingAction.params.type).includes('income')
+                              ? 'bg-rose-600 text-white'
+                              : 'text-zinc-400'
+                          }`}
+                        >
+                          هزینه
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPendingAction((prev) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    params: { ...prev.params, type: 'income' },
+                                    data: { ...prev.data, type: 'income' },
+                                  }
+                                : prev
+                            )
+                          }
+                          className={`px-2 py-0.5 rounded-md cursor-pointer ${
+                            String(pendingAction.params.type).includes('income')
+                              ? 'bg-emerald-600 text-white'
+                              : 'text-zinc-400'
+                          }`}
+                        >
+                          درآمد
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-zinc-400">مبلغ:</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-zinc-400 shrink-0">مبلغ:</span>
                       <span className="font-bold text-emerald-400 font-mono">
                         {formatToman(Number(pendingAction.params.amount) || 0)}
                       </span>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-zinc-400">دسته‌بندی:</span>
-                      <span className="font-bold text-white">{pendingAction.params.category || 'سایر'}</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-zinc-400 shrink-0">شرح:</span>
+                      <input
+                        type="text"
+                        value={String(pendingAction.params.description || '')}
+                        onChange={(e) =>
+                          setPendingAction((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  params: { ...prev.params, description: e.target.value },
+                                  data: { ...prev.data, description: e.target.value },
+                                }
+                              : prev
+                          )
+                        }
+                        className="flex-1 text-left px-2 py-1 rounded-lg bg-[#08100D] border border-emerald-800/50 text-white text-[11px] outline-none"
+                      />
                     </div>
-                    {pendingAction.params.description && (
-                      <div className="flex justify-between">
-                        <span className="text-zinc-400">شرح:</span>
-                        <span className="font-bold text-white">{pendingAction.params.description}</span>
-                      </div>
-                    )}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-zinc-400 shrink-0">دسته‌بندی:</span>
+                      <select
+                        value={String(pendingAction.params.category || 'سایر')}
+                        onChange={(e) =>
+                          setPendingAction((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  params: { ...prev.params, category: e.target.value },
+                                  data: { ...prev.data, category: e.target.value },
+                                }
+                              : prev
+                          )
+                        }
+                        className="px-2 py-1 rounded-lg bg-[#08100D] border border-emerald-800/50 text-white text-[11px] outline-none"
+                      >
+                        {(String(pendingAction.params.type).includes('income') ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map((cat) => (
+                          <option key={cat} value={cat}>{cat}</option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
                 )}
 

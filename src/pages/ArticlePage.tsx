@@ -4,12 +4,38 @@ import { ArrowLeft, ArrowRight, CalendarDays, Clock3, ShieldCheck } from 'lucide
 import { SEOHead } from '../components/SEOHead';
 import { SEOLayout } from '../components/SEOLayout';
 import { ARTICLES, ArticleBlock, LEGACY_SLUGS, getArticleBySlug } from '../data/articles';
+import { getSolutionBySlug } from '../data/solutionPages';
 import { ArticleCover } from '../components/ArticleCover';
 import { formatArticleDate, readingTimeLabel, sectionAnchor } from '../utils/articleFormat';
 
 const SITE = 'https://chandboom.ir';
 const DEFAULT_IMAGE = `${SITE}/chandboom-smart-personal-finance-hero.jpg`;
 const absolute = (path: string | null) => (path ? `${SITE}${path}` : DEFAULT_IMAGE);
+
+const CATEGORY_TO_SOLUTION: Record<string, string> = {
+  'مدیریت مالی شخصی': 'personal-accounting',
+  'فناوری مالی و هوش مصنوعی': 'ai-financial-assistant',
+  'آموزش استفاده از چندبوم': 'ai-financial-assistant',
+  'بودجه‌بندی و کنترل هزینه': 'budgeting',
+  'پس‌انداز و اهداف مالی': 'savings-goals',
+  'پس‌انداز هدفمند': 'savings-goals',
+  'مدیریت بدهی': 'budgeting',
+  'جریان نقدی و نقدینگی': 'expense-tracker',
+  'ترازنامه شخصی': 'personal-accounting',
+  'درآمد نامنظم': 'budgeting',
+  'امنیت مالی': 'personal-accounting',
+  'خرید اقساطی و تصمیم مالی': 'budgeting',
+  'دنگ و هزینه‌های گروهی': 'group-expense-dong',
+};
+
+const SLUG_TO_SOLUTION: Record<string, string> = {
+  'automatic-bank-sms-tracking': 'expense-tracker',
+  'manage-daily-expenses': 'expense-tracker',
+  'reduce-monthly-expenses-guide': 'expense-tracker',
+  'group-expense-dong-guide': 'group-expense-dong',
+  'personal-accounting-guide': 'personal-accounting',
+  'best-personal-finance-app': 'personal-accounting',
+};
 
 const Block: React.FC<{ block: ArticleBlock }> = ({ block }) => {
   switch (block.type) {
@@ -146,22 +172,20 @@ export const ArticlePage: React.FC = () => {
         </nav>
 
         <header className="mb-8 space-y-5">
-          <span className="inline-flex rounded-full bg-emerald-100 px-3 py-1.5 text-xs font-extrabold text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-200">
+          <span className="inline-block text-xs font-extrabold text-emerald-700 dark:text-emerald-400">
             {article.category}
           </span>
           <h1 className="text-3xl font-black leading-[1.8] text-zinc-950 sm:text-4xl dark:text-white">{article.title}</h1>
           <p className="text-base leading-8 text-zinc-600 dark:text-zinc-300">{article.description}</p>
-          <div className="flex flex-wrap gap-3 text-xs text-zinc-500">
-            <span className="flex items-center gap-1.5 rounded-full bg-zinc-100 px-3 py-1.5 dark:bg-zinc-800">
-              <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" /> انتشار: {formatArticleDate(article.publishedAt)}
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-zinc-100 py-3 text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+            <span className="flex items-center gap-1.5">
+              <CalendarDays className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" /> انتشار: {formatArticleDate(article.publishedAt)}
             </span>
             {article.updatedAt !== article.publishedAt && (
-              <span className="rounded-full bg-zinc-100 px-3 py-1.5 dark:bg-zinc-800">
-                به‌روزرسانی: {formatArticleDate(article.updatedAt)}
-              </span>
+              <span>به‌روزرسانی: {formatArticleDate(article.updatedAt)}</span>
             )}
-            <span className="flex items-center gap-1.5 rounded-full bg-zinc-100 px-3 py-1.5 dark:bg-zinc-800">
-              <Clock3 className="h-3.5 w-3.5" aria-hidden="true" /> {readingTimeLabel(article.readingTime)}
+            <span className="flex items-center gap-1.5">
+              <Clock3 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" /> {readingTimeLabel(article.readingTime)}
             </span>
           </div>
         </header>
@@ -184,7 +208,7 @@ export const ArticlePage: React.FC = () => {
         <div className="space-y-10">
           {article.sections.map((section, i) => (
             <section key={sectionAnchor(i)} id={sectionAnchor(i)} className="scroll-mt-24 space-y-4">
-              <h2 className="border-r-4 border-emerald-500 pr-4 text-xl font-black leading-9 text-zinc-900 sm:text-2xl dark:text-white">
+              <h2 className="text-xl font-black leading-9 text-zinc-900 sm:text-2xl dark:text-white border-b border-zinc-100 pb-2 dark:border-zinc-800">
                 {section.heading}
               </h2>
               {section.blocks.map((block, j) => <Block key={j} block={block} />)}
@@ -199,17 +223,33 @@ export const ArticlePage: React.FC = () => {
           </p>
         </aside>
 
-        <p className="mt-6 text-sm leading-7 text-zinc-600 dark:text-zinc-300">
-          اگر می‌خواهید این روش‌ها را در عمل امتحان کنید، امکانات ثبت تراکنش، بودجه‌بندی و یادآور در
-          {' '}<Link to="/features" className="font-bold text-emerald-700 hover:underline dark:text-emerald-300">صفحه امکانات چندبوم</Link>{' '}
-          توضیح داده شده‌اند.
-        </p>
+        {(() => {
+          const targetSolutionSlug = SLUG_TO_SOLUTION[article.slug] || CATEGORY_TO_SOLUTION[article.category] || 'expense-tracker';
+          const matchedSolution = getSolutionBySlug(targetSolutionSlug);
+          return (
+            <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 dark:border-emerald-900/60 dark:bg-emerald-950/30 space-y-2">
+              <p className="text-sm leading-7 text-zinc-700 dark:text-zinc-200">
+                برای اجرای عملی این راهنما، ابزارهای مرتبط در صفحه{' '}
+                {matchedSolution && (
+                  <Link to={matchedSolution.path} className="font-extrabold text-emerald-700 hover:underline dark:text-emerald-300">
+                    {matchedSolution.navLabel} ({matchedSolution.primaryKeyword})
+                  </Link>
+                )}
+                {' '}و{' '}
+                <Link to="/features" className="font-bold text-emerald-700 hover:underline dark:text-emerald-300">
+                  معرفی کامل امکانات چندبوم
+                </Link>
+                {' '}در دسترس هستند.
+              </p>
+            </div>
+          );
+        })()}
 
         <div className="mt-10 flex items-center justify-between gap-4 border-t border-zinc-200 pt-6 dark:border-zinc-800">
           <Link to="/articles" className="inline-flex items-center gap-2 text-sm font-extrabold text-emerald-700 dark:text-emerald-300">
             <ArrowRight className="h-4 w-4" aria-hidden="true" /> همه مقالات
           </Link>
-          <Link to="/" className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-extrabold text-white hover:bg-emerald-600">
+          <Link to={`/?tab=${getSolutionBySlug(SLUG_TO_SOLUTION[article.slug] || CATEGORY_TO_SOLUTION[article.category] || 'dashboard')?.targetTab || 'dashboard'}`} className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-extrabold text-white hover:bg-emerald-600">
             ورود به چندبوم <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>

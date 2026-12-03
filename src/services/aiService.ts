@@ -8,6 +8,12 @@
 
 import { TransactionCategory, TransactionType } from '../types';
 import { invokeAiAssistantEdgeFunction, AiAssistantAction } from '../lib/supabase';
+import {
+  normalizeAppCategory,
+  shouldUseAdvisorMode,
+  detectCategory,
+  parseFlexibleAmount,
+} from '../utils/aiNlu';
 
 export interface AiStructuredTransaction {
   type: TransactionType;
@@ -66,47 +72,8 @@ export function getCurrentShamsiDate(): string {
   return new Date().toLocaleDateString('fa-IR');
 }
 
-const VALID_EXPENSE_CATEGORIES: TransactionCategory[] = [
-  'خوراک و رستوران',
-  'خوراک و غذا',
-  'مسکن و اجاره',
-  'مسکن و قبوض',
-  'حمل‌ونقل و خودرو',
-  'حمل و نقل',
-  'خرید و پوشاک',
-  'سرگرمی و تفریح',
-  'تفریح و سرگرمی',
-  'سلامت و درمان',
-  'قبوض و شارژ',
-  'آموزش و کتاب',
-  'آموزش و یادگیری',
-  'سایر و متفرقه',
-  'سایر',
-];
-
-const VALID_INCOME_CATEGORIES: TransactionCategory[] = [
-  'حقوق و دستمزد',
-  'سرمایه‌گذاری و سود',
-  'سرمایه‌گذاری',
-  'هدیه و پاداش',
-  'فروش و کسب‌وکار',
-  'سایر دریافتی‌ها',
-  'سایر',
-];
-
 export function normalizeCategory(categoryName: any, type: TransactionType): TransactionCategory {
-  if (!categoryName || typeof categoryName !== 'string') {
-    return type === 'income' ? 'حقوق و دستمزد' : 'خوراک و غذا';
-  }
-  const clean = categoryName.trim();
-  const validList = type === 'income' ? VALID_INCOME_CATEGORIES : VALID_EXPENSE_CATEGORIES;
-  const exact = validList.find((c) => c === clean);
-  if (exact) return exact;
-
-  const partial = validList.find((c) => clean.includes(c) || c.includes(clean));
-  if (partial) return partial;
-
-  return type === 'income' ? 'حقوق و دستمزد' : 'خوراک و غذا';
+  return normalizeAppCategory(categoryName, type);
 }
 
 export const AI_CHAT_MODEL = 'gpt-4o-mini';
@@ -142,11 +109,9 @@ export async function processFinancialAI(
     throw new Error('متن پیام وارد نشده است.');
   }
 
-  // Determine requested mode: advisor (for deep analysis) or agent (action proposals)
-  const isAdvisorQuery =
-    userContext?.mode === 'advisor' ||
-    /تحلیل|مشاوره|پیش‌بینی|وضعیت کلی|آینده|بررسی بودجه|سناریو/i.test(trimmed);
-  const mode: 'agent' | 'advisor' = isAdvisorQuery ? 'advisor' : 'agent';
+  // Determine requested mode safely without hijacking write intents (like "هدف برای ۶ ماه آینده ایجاد کن")
+  const requestedMode = userContext?.mode || 'agent';
+  const mode: 'agent' | 'advisor' = shouldUseAdvisorMode(trimmed, requestedMode) ? 'advisor' : 'agent';
 
   // Format message history
   const history: Array<{ role: 'user' | 'assistant'; content: string }> = [];
@@ -158,7 +123,7 @@ export async function processFinancialAI(
       lastMessage?.role === 'user' && lastText === trimmed
         ? suppliedHistory.slice(0, -1)
         : suppliedHistory;
-    const recent = historyWithoutCurrentPrompt.slice(-4);
+    const recent = historyWithoutCurrentPrompt.slice(-6);
     for (const item of recent) {
       history.push({
         role: item.role === 'user' ? 'user' : 'assistant',
@@ -191,14 +156,30 @@ export async function processFinancialAI(
     if (actionType === 'create_transaction' || actionType === 'add_transaction') {
       const txType: TransactionType =
         String(params.type || '').toLowerCase().includes('income') ? 'income' : 'expense';
-      const amount = Math.round(Number(params.amount) || 0);
+      const amount = parseFlexibleAmount(params.amount) || parseFlexibleAmount(trimmed);
+      const rawDesc = String(params.description || '').trim();
+      const title = rawDesc || (txType === 'income' ? 'درآمد' : 'هزینه');
+
+      let category = normalizeCategory(params.category, txType);
+      if (category === 'سایر') {
+        const inferred = detectCategory(`${trimmed} ${title}`, txType);
+        if (inferred !== 'سایر') {
+          category = inferred;
+        }
+      }
 
       const structuredTx: AiStructuredTransaction = {
         type: txType,
-        title: params.description || (txType === 'income' ? 'درآمد' : 'هزینه'),
+        title,
         amount,
-        category: normalizeCategory(params.category, txType),
-        date: params.date || getCurrentShamsiDate(),
+        category,
+        date: params.date || new Date().toISOString().slice(0, 10),
+      };
+
+      const normalizedAction: AiAssistantAction = {
+        ...res.action,
+        params: { ...params, amount, category, type: txType, description: title, date: structuredTx.date },
+        data: { ...params, amount, category, type: txType, description: title, date: structuredTx.date },
       };
 
       return {
@@ -207,14 +188,14 @@ export async function processFinancialAI(
         transaction: structuredTx,
         transactions: [structuredTx],
         conversational_reply: res.reply,
-        action: res.action,
+        action: normalizedAction,
         requires_confirmation: res.requires_confirmation ?? true,
         remaining_queries: res.remaining_queries,
         raw_input: trimmed,
       };
     }
 
-    // For create_dong_group, create_goal, create_reminder:
+    // For create_dong_group, add_deng_expense, create_goal, create_reminder:
     return {
       is_transaction: false,
       is_ambiguous: false,

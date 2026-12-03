@@ -25,13 +25,20 @@ import { toPersianDigits, formatToman } from '../utils/formatters';
 import { TransactionType } from '../types';
 import { ChandAsset } from './ChandAsset';
 
+import { normalizeAppCategory } from '../utils/aiNlu';
+
 const STORAGE_KEY = 'cb_session_ai_chat';
 
 const QUICK_PROMPTS = [
   {
     icon: Receipt,
-    label: 'ثبت سریع هزینه کافه',
-    prompt: 'ثبت کن ۵۰ هزار تومن قهوه در دسته خوراک',
+    label: 'ثبت درآمد پروژه یا حقوق',
+    prompt: 'پروژه انجام دادم بهم ۵۰ میلیون حقوق دادن',
+  },
+  {
+    icon: Receipt,
+    label: 'ثبت سریع خرید روزمره',
+    prompt: 'خرید لیمو ۵۰ هزار تومان',
   },
   {
     icon: Users,
@@ -154,21 +161,27 @@ export const AIAssistant: React.FC<{ isOpen?: boolean; onClose?: () => void }> =
           ? 'income'
           : 'expense';
         const amount = Math.round(Number(params.amount) || 0);
+        if (amount <= 0) {
+          throw new Error('مبلغ تراکنش باید بیشتر از صفر باشد.');
+        }
+
+        const safeCategory = normalizeAppCategory(params.category, txType);
+        const safeDescription =
+          String(params.description || '').trim() ||
+          (txType === 'income' ? 'درآمد ثبت شده توسط هوش مصنوعی' : 'هزینه ثبت شده توسط هوش مصنوعی');
 
         await addTransaction({
           type: txType,
           amount,
-          category: params.category || (txType === 'income' ? 'حقوق و دستمزد' : 'خوراک و غذا'),
-          description:
-            params.description ||
-            (txType === 'income' ? 'درآمد ثبت شده توسط هوش مصنوعی' : 'هزینه ثبت شده توسط هوش مصنوعی'),
+          category: safeCategory,
+          description: safeDescription,
           account: 'کارت اصلی',
           date: params.date || new Date().toISOString(),
         });
 
-        const successMsg = `تراکنش ${txType === 'income' ? 'درآمد' : 'هزینه'} با مبلغ ${formatToman(
+        const successMsg = `تراکنش ${txType === 'income' ? 'درآمد' : 'هزینه'} «${safeDescription}» با مبلغ ${formatToman(
           amount
-        )} با موفقیت ثبت گردید.`;
+        )} در دسته «${safeCategory}» ثبت گردید.`;
 
         setMessages((prev) =>
           prev.map((m) =>
@@ -307,8 +320,8 @@ export const AIAssistant: React.FC<{ isOpen?: boolean; onClose?: () => void }> =
           title: params.title || 'یادآور مالی هوشمند',
           amount: remAmount,
           due_date: params.due_date || new Date().toISOString().split('T')[0],
-          recurrence: params.recurrence || 'once',
-          category: params.category || 'قبوض',
+          recurrence: params.recurrence === 'monthly' ? 'monthly' : 'once',
+          category: 'مسکن و قبوض',
           is_paid: false,
         });
 
@@ -431,7 +444,7 @@ export const AIAssistant: React.FC<{ isOpen?: boolean; onClose?: () => void }> =
     trackAiQuerySent('assistant_guide');
 
     try {
-      const historyPayload = messages.slice(-4).map((m) => ({
+      const historyPayload = messages.slice(-6).map((m) => ({
         role: m.role,
         content: m.content,
       }));
@@ -508,11 +521,11 @@ export const AIAssistant: React.FC<{ isOpen?: boolean; onClose?: () => void }> =
 
         <div className="flex items-center gap-2">
           {/* Mode Switcher */}
-          <div className="hidden sm:inline-flex items-center p-0.5 rounded-xl bg-zinc-200/80 dark:bg-zinc-800 text-[11px] font-bold">
+          <div className="inline-flex items-center p-0.5 rounded-xl bg-zinc-200/80 dark:bg-zinc-800 text-[10px] sm:text-[11px] font-bold">
             <button
               type="button"
               onClick={() => setAiMode('agent')}
-              className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+              className={`px-2 sm:px-2.5 py-1 rounded-lg transition cursor-pointer ${
                 aiMode === 'agent'
                   ? 'bg-emerald-700 text-white shadow-xs'
                   : 'text-zinc-600 dark:text-zinc-300'
@@ -523,7 +536,7 @@ export const AIAssistant: React.FC<{ isOpen?: boolean; onClose?: () => void }> =
             <button
               type="button"
               onClick={() => setAiMode('advisor')}
-              className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+              className={`px-2 sm:px-2.5 py-1 rounded-lg transition cursor-pointer ${
                 aiMode === 'advisor'
                   ? 'bg-emerald-700 text-white shadow-xs'
                   : 'text-zinc-600 dark:text-zinc-300'

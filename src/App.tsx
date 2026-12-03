@@ -22,21 +22,38 @@ import { LandingPage } from './components/LandingPage';
 import { AuthGuardModal } from './components/AuthGuardModal';
 import { BankSmsModal } from './components/BankSmsModal';
 import { DailyQuestsModal } from './components/DailyQuestsModal';
-import { Routes, Route, Link } from 'react-router-dom';
+import { Routes, Route, Link, useLocation } from 'react-router-dom';
 import { Transaction } from './types';
 import { FAQPage } from './pages/FAQPage';
 import { AboutPage } from './pages/AboutPage';
 import { ContactPage } from './pages/ContactPage';
 import { FeaturesPage } from './pages/FeaturesPage';
 import { PricingPage } from './pages/PricingPage';
+import { PrivacyPage } from './pages/PrivacyPage';
 import { BlogPage } from './pages/BlogPage';
 import { ArticlePage } from './pages/ArticlePage';
+import { SolutionLandingPage } from './pages/SolutionLandingPage';
 import { AIAssistant } from './components/AIAssistant';
 
 import { EnvNoticeBanner } from './components/EnvNoticeBanner';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
 
+const VALID_TABS = new Set([
+  'landing',
+  'dashboard',
+  'transactions',
+  'goals',
+  'analytics',
+  'dong',
+  'reminders',
+  'subscription',
+  'support',
+  'ai-assistant',
+  'settings',
+]);
+
 const AppContent: React.FC = () => {
+  const location = useLocation();
   const {
     activeTab,
     setActiveTab,
@@ -49,6 +66,14 @@ const AppContent: React.FC = () => {
     addTicket,
     addTransaction,
   } = useApp();
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const requestedTab = params.get('tab');
+    if (requestedTab && VALID_TABS.has(requestedTab)) {
+      setActiveTab(requestedTab as any);
+    }
+  }, [location.search, setActiveTab]);
 
   // Modals state
   const [isTxModalOpen, setIsTxModalOpen] = useState(false);
@@ -170,14 +195,16 @@ const AppContent: React.FC = () => {
           <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-bold text-zinc-600 dark:text-zinc-300 pb-2 border-b border-[#E2E8E4] dark:border-[#1A2621]">
             <Link to="/features" className="hover:text-emerald-500 transition">امکانات و قابلیت‌ها</Link>
             <Link to="/pricing" className="hover:text-emerald-500 transition">تعرفه‌ها و اشتراک طلایی</Link>
+            <Link to="/articles" className="hover:text-emerald-500 transition">مجله آموزشی</Link>
             <Link to="/faq" className="hover:text-emerald-500 transition">سوالات متداول (FAQ)</Link>
             <Link to="/about" className="hover:text-emerald-500 transition">درباره ما</Link>
             <Link to="/contact" className="hover:text-emerald-500 transition">تماس با پشتیبانی</Link>
+            <Link to="/privacy" className="hover:text-emerald-500 transition">حریم خصوصی و امنیت</Link>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px]">
             <div className="flex items-center gap-2">
-              <img src="./logo.png" alt="لوگوی چندبوم" className="w-5 h-5 object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).src = './assets/logo.png'; }} />
+              <img src="./logo.png" alt="لوگوی چندبوم" width="20" height="20" className="w-5 h-5 object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).src = './assets/logo.png'; }} />
               <span className="font-brand font-bold text-sm text-zinc-800 dark:text-zinc-200">
                 چندبوم (Chandboom)
               </span>
@@ -256,6 +283,13 @@ export default function App() {
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/features" element={<FeaturesPage />} />
         <Route path="/pricing" element={<PricingPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/expense-tracker" element={<SolutionLandingPage slug="expense-tracker" />} />
+        <Route path="/budgeting" element={<SolutionLandingPage slug="budgeting" />} />
+        <Route path="/personal-accounting" element={<SolutionLandingPage slug="personal-accounting" />} />
+        <Route path="/ai-financial-assistant" element={<SolutionLandingPage slug="ai-financial-assistant" />} />
+        <Route path="/group-expense-dong" element={<SolutionLandingPage slug="group-expense-dong" />} />
+        <Route path="/savings-goals" element={<SolutionLandingPage slug="savings-goals" />} />
         <Route path="/articles" element={<BlogPage />} />
         <Route path="/articles/:slug" element={<ArticlePage />} />
         <Route path="*" element={<AppContent />} />

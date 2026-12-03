@@ -5,22 +5,17 @@ import React, { useState } from 'react';
 import {
   TrendingDown,
   TrendingUp,
-  Flame,
   MicOff,
 } from 'lucide-react';
-import { EmptyState, Badge } from './ui';
+import { EmptyState } from './ui';
 import { useApp } from '../context/AppContext';
 import { formatToman, formatShamsiDate, toPersianDigits } from '../utils/formatters';
-import { processFinancialAI, parseTransactionWithSystemOne, getConversationalAdvice } from '../services/aiService';
+import { processFinancialAI } from '../services/aiService';
 import { TransactionCategory, TransactionType } from '../types';
 import { getCachedDashboardChat, setCachedDashboardChat } from '../utils/aiCache';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../data/initialData';
-import {
-  MONTHLY_QUESTS,
-  getCompletedQuests,
-  toggleQuestCompletion,
-  calculateStreak,
-} from '../utils/dailyQuests';
+import { AiAssistantAction, getSupabaseClient } from '../lib/supabase';
+import { createDongGroup, findOrCreateDongGroup, addDongExpense } from '../services/dongService';
 
 interface DashboardViewProps {
   onOpenTransactionModal: () => void;
@@ -52,14 +47,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 }) => {
   const {
     metrics,
-    budgetInsight,
     transactions,
     user,
     setActiveTab,
     addTransaction,
+    addGoal,
+    addReminder,
     openSubscriptionModal,
     hasAIAccess,
-    isProUser,
     isAuthenticated,
     setIsAuthModalOpen,
     syncAiQuotaFromServer,
@@ -68,36 +63,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [aiInput, setAiInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [isExecutingAction, setIsExecutingAction] = useState(false);
   const speechRecognitionRef = React.useRef<any>(null);
 
-  // 30-Day Financial Quests State
-  const [completedQuests, setCompletedQuests] = useState<number[]>(() => getCompletedQuests());
-  const [questCelebration, setQuestCelebration] = useState(false);
-
-  // Get current Shamsi day of month (1 to 31)
-  const todayDay = React.useMemo(() => {
-    try {
-      const formatter = new Intl.DateTimeFormat('fa-IR-u-nu-latn', { day: 'numeric' });
-      const d = parseInt(formatter.format(new Date()), 10);
-      return isNaN(d) ? new Date().getDate() : Math.min(Math.max(d, 1), 31);
-    } catch {
-      return new Date().getDate();
-    }
-  }, []);
-
-  const todayQuest = MONTHLY_QUESTS[todayDay - 1] || MONTHLY_QUESTS[0];
-  const isTodayCompleted = completedQuests.includes(todayDay);
-  const activeStreak = calculateStreak(completedQuests, todayDay);
-
-  const handleToggleTodayQuest = () => {
-    const res = toggleQuestCompletion(todayDay);
-    setCompletedQuests(res.allDays);
-    if (res.completed) {
-      setQuestCelebration(true);
-      setTimeout(() => setQuestCelebration(false), 3000);
-    }
-  };
   const [pendingDraft, setPendingDraft] = useState<TransactionDraft | null>(null);
+  const [pendingAction, setPendingAction] = useState<AiAssistantAction | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() => {
     const cached = getCachedDashboardChat();
     if (cached && cached.length > 0) return cached;
@@ -105,7 +75,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {
         id: '1',
         sender: 'assistant',
-        text: 'سلام! من «دستیار هوشمند چندبوم» هستم. می‌توانید هزینه‌ها و درآمدهایتان را به زبان ساده بنویسید تا ثبت کنم (مثلاً: «خرید سوپرمارکت ۸۰ هزار تومن») یا بپرسید: «برام تحلیل کن که تا چند ماه آینده میتونم چیکار بکنم».',
+        text: 'سلام! من «دستیار هوشمند چندبوم» هستم. می‌توانید هزینه‌ها و درآمدهایتان را به زبان ساده بنویسید (مثلاً: «خرید لیمو ۵۰ هزار تومان» یا «درآمد ۵۰ میلیون حقوق پروژه») یا برای گروه دنگ، هدف مالی و تحلیل وضعیت پیام دهید.',
         time: 'هم‌اکنون',
       },
     ];
@@ -123,10 +93,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       : 0;
 
   const quickPrompts = [
+    'درآمد ۵۰ میلیون حقوق پروژه',
+    'خرید لیمو ۵۰ هزار تومان',
     'برام تحلیل کن که تا چند ماه آینده میتونم چیکار بکنم',
-    'ثبت هزینه ۵۰ هزار تومان سوپرمارکت',
-    'ثبت درآمد ۴ میلیون تومان پاداش کاری',
-    'بررسی وضعیت سقف بودجه این ماه',
+    'یک گروه دنگ به نام سفر شمال با علی و رضا بساز',
     'راهکار پس‌انداز و کنترل مخارج',
   ];
 
@@ -134,9 +104,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     if (!pendingDraft) return;
     await addTransaction({
       type: pendingDraft.type,
-      amount: pendingDraft.amount,
+      amount: Math.max(0, Math.round(Number(pendingDraft.amount) || 0)),
       category: pendingDraft.category,
-      description: pendingDraft.clean_title,
+      description: pendingDraft.clean_title.trim() || (pendingDraft.type === 'income' ? 'درآمد' : 'هزینه'),
       account: pendingDraft.bank || 'کارت اصلی',
       date: pendingDraft.date || new Date().toISOString(),
     });
@@ -144,7 +114,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     const reply = `✅ تراکنش توسط «دستیار هوشمند چندبوم» با موفقیت ثبت شد:
 • نوع: ${pendingDraft.type === 'expense' ? 'هزینه' : 'درآمد'}
 • مبلغ: ${formatToman(pendingDraft.amount)}
-• دسته‌بندی انتخابی: ${pendingDraft.category}
+• دسته‌بندی: ${pendingDraft.category}
 • شرح: ${pendingDraft.clean_title}
 
 این رکورد به جدول تراکنش‌های شما اضافه شد و تراز کل فوراً به‌روزرسانی گردید.`;
@@ -160,6 +130,119 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     ]);
 
     setPendingDraft(null);
+  };
+
+  const handleConfirmPendingAction = async () => {
+    if (!pendingAction || isExecutingAction) return;
+    setIsExecutingAction(true);
+    try {
+      const { type } = pendingAction;
+      const params = pendingAction.data || pendingAction.params || {};
+      const supabase = getSupabaseClient();
+
+      if (type === 'create_dong_group' || type === 'create_group') {
+        if (!supabase || !user?.id || user.id === 'guest') {
+          throw new Error('برای ساخت گروه دنگ ابتدا وارد حساب کاربری خود شوید.');
+        }
+        const groupName = String(params.name || '').trim();
+        const membersList: string[] = Array.isArray(params.members)
+          ? params.members.map((m: unknown) => String(m ?? '').trim()).filter(Boolean)
+          : [];
+        if (user.full_name && !membersList.includes(user.full_name)) {
+          membersList.unshift(user.full_name);
+        }
+        const createdGroup = await createDongGroup(user.id, groupName || 'گروه دنگ جدید', membersList);
+        setChatMessages((prev) => [
+          ...prev,
+          {
+            id: Date.now().toString(),
+            sender: 'assistant',
+            text: `✅ گروه دنگ «${createdGroup.name}» با اعضای (${(createdGroup.members || membersList).join('، ')}) با موفقیت ساخته شد.`,
+            time: 'هم‌اکنون',
+          },
+        ]);
+      } else if (type === 'add_deng_expense') {
+        if (!supabase || !user?.id || user.id === 'guest') {
+          throw new Error('برای ثبت خرج دنگ ابتدا وارد حساب کاربری خود شوید.');
+        }
+        const amount = Math.round(Number(params.amount) || 0);
+        const groupName = String(params.group_name || 'سفر دوستانه');
+        const title = String(params.title || 'خرج مشترک دنگ');
+        const payer = String(params.payer || user?.full_name || 'من');
+        const participants = Array.isArray(params.participants) && params.participants.length > 0
+          ? params.participants
+          : ['من'];
+        const group = await findOrCreateDongGroup(user.id, groupName, participants);
+        await addDongExpense({
+          groupId: group.id,
+          members: group.members.length ? group.members : participants,
+          title,
+          payer,
+          amount,
+          participants,
+        });
+        setChatMessages((prev) => [
+          ...prev,
+          {
+            id: Date.now().toString(),
+            sender: 'assistant',
+            text: `✅ خرج دنگ «${title}» به مبلغ ${formatToman(amount)} در گروه «${group.name}» ثبت شد.`,
+            time: 'هم‌اکنون',
+          },
+        ]);
+      } else if (type === 'create_goal') {
+        const targetAmount = Math.round(Number(params.target_amount) || 0);
+        await addGoal({
+          title: params.title || 'هدف مالی هوشمند',
+          target_amount: targetAmount,
+          current_amount: 0,
+          deadline: params.deadline || new Date(Date.now() + 90 * 86400000).toISOString().split('T')[0],
+          category: params.category || 'سایر',
+          status: 'in_progress',
+        });
+        setChatMessages((prev) => [
+          ...prev,
+          {
+            id: Date.now().toString(),
+            sender: 'assistant',
+            text: `✅ هدف مالی «${params.title}» با مبلغ هدف ${formatToman(targetAmount)} با موفقیت ثبت شد.`,
+            time: 'هم‌اکنون',
+          },
+        ]);
+      } else if (type === 'create_reminder') {
+        const remAmount = Math.round(Number(params.amount) || 0);
+        await addReminder({
+          title: params.title || 'یادآور مالی هوشمند',
+          amount: remAmount,
+          due_date: params.due_date || new Date().toISOString().split('T')[0],
+          recurrence: params.recurrence || 'once',
+          category: params.category || 'مسکن و قبوض',
+          is_paid: false,
+        });
+        setChatMessages((prev) => [
+          ...prev,
+          {
+            id: Date.now().toString(),
+            sender: 'assistant',
+            text: `✅ یادآور «${params.title}» به مبلغ ${formatToman(remAmount)} با موفقیت ثبت شد.`,
+            time: 'هم‌اکنون',
+          },
+        ]);
+      }
+      setPendingAction(null);
+    } catch (err: any) {
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          id: Date.now().toString(),
+          sender: 'assistant',
+          text: err?.message || 'خطا در اجرای عملیات پیشنهادی.',
+          time: 'هم‌اکنون',
+        },
+      ]);
+    } finally {
+      setIsExecutingAction(false);
+    }
   };
 
   const handleSendPrompt = (textToSend: string) => {
@@ -221,6 +304,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           if (txList.length === 1) {
             const tx = txList[0];
+            setPendingAction(null);
             setPendingDraft({
               type: tx.type,
               amount: tx.amount,
@@ -233,7 +317,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {
                 id: (Date.now() + 1).toString(),
                 sender: 'assistant',
-                text: `پیش‌نویس تراکنش آماده است. لطفاً مبلغ، شرح و دسته‌بندی را بررسی و سپس ثبت نهایی را تأیید کنید.\n\n${result.conversational_reply || ''}`,
+                text: result.conversational_reply || 'پیش‌نویس تراکنش آماده است. در صورت نیاز نوع، مبلغ یا دسته‌بندی را ویرایش و سپس تأیید کنید.',
                 time: 'هم‌اکنون',
               },
             ]);
@@ -248,6 +332,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               },
             ]);
           }
+        } else if (result.action) {
+          setPendingDraft(null);
+          setPendingAction(result.action);
+          setChatMessages((prev) => [
+            ...prev,
+            {
+              id: (Date.now() + 1).toString(),
+              sender: 'assistant',
+              text: result.conversational_reply || result.action?.description || 'پیش‌نویس عملیات آماده تأیید شماست.',
+              time: 'هم‌اکنون',
+            },
+          ]);
         } else {
           setChatMessages((prev) => [
             ...prev,
@@ -278,16 +374,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   };
 
   const handleVoiceInput = () => {
-    // Voice input is exclusively available to VIP/Pro subscribers.
-    if (!isProUser) {
-      if (openSubscriptionModal) openSubscriptionModal();
-      else setActiveTab('subscription');
+    if (!isAuthenticated) {
+      setIsAuthModalOpen(true);
       return;
     }
 
-    if (!isAuthenticated || !hasAIAccess) {
-      if (!isAuthenticated) setIsAuthModalOpen(true);
-      else if (openSubscriptionModal) openSubscriptionModal();
+    if (!hasAIAccess) {
+      if (openSubscriptionModal) openSubscriptionModal();
       else setActiveTab('subscription');
       return;
     }
@@ -422,175 +515,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </button>
         </div>
       </div>
-
-      {/* Prominent "تسک امروز" (Today's Quest) Widget */}
-      <div
-        id="todays-quest-widget"
-        className={`p-4 sm:p-5 rounded-3xl border transition-all duration-300 relative overflow-hidden shadow-xs ${
-          isTodayCompleted
-            ? 'bg-gradient-to-r from-emerald-50 via-emerald-50/50 to-white dark:from-[#11221A] dark:via-[#0F1C16] dark:to-[#0C1511] border-emerald-300 dark:border-emerald-800/80'
-            : 'bg-gradient-to-r from-emerald-50/90 via-emerald-50/40 to-white dark:from-[#0B1C16] dark:via-[#081611] dark:to-[#0F1512] border-emerald-200 dark:border-emerald-900/60'
-        }`}
-      >
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-start sm:items-center gap-3.5">
-            <div
-              className={`p-3 rounded-2xl shrink-0 transition-transform duration-300 ${
-                isTodayCompleted
-                  ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/20'
-                  : 'bg-emerald-500 text-zinc-950 shadow-md shadow-emerald-500/20'
-              }`}
-            >
-              {isTodayCompleted ? (
-                <ChandIcon name="check-circle" className="w-6 h-6 animate-in zoom-in" />
-              ) : (
-                <ChandAsset name="quest" size={44} className="shrink-0 drop-shadow-lg" />
-              )}
-            </div>
-
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-200 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-800 flex items-center gap-1">
-                  <span>تسک امروز</span>
-                  <span>(روز {toPersianDigits(todayDay)} از ۳۰)</span>
-                </span>
-
-                <span className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400">
-                  {todayQuest.badge}
-                </span>
-
-                {activeStreak > 0 && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300 flex items-center gap-1">
-                    <Flame className="w-3 h-3 text-emerald-500" />
-                    <span>{toPersianDigits(activeStreak)} روز استریک پیوسته</span>
-                  </span>
-                )}
-              </div>
-
-              <h4 className="font-cairo text-sm sm:text-base font-black text-zinc-900 dark:text-white">
-                {todayQuest.title}
-              </h4>
-
-              <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed max-w-2xl">
-                {todayQuest.description}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5 shrink-0 self-end md:self-center">
-            <button
-              onClick={handleToggleTodayQuest}
-              className={`px-4 py-2.5 rounded-2xl font-cairo font-bold text-xs transition cursor-pointer flex items-center gap-2 shadow-xs ${
-                isTodayCompleted
-                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-200'
-                  : 'bg-gradient-to-r from-emerald-500 to-emerald-500 hover:from-emerald-600 hover:to-emerald-600 text-zinc-950 shadow-md shadow-emerald-500/20 active:scale-95'
-              }`}
-            >
-              {isTodayCompleted ? (
-                <>
-                  <ChandIcon name="check-circle" className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
-                  <span>انجام شد ✓</span>
-                </>
-              ) : (
-                <>
-                  <ChandIcon name="check" className="w-4 h-4" />
-                  <span>انجام دادم!</span>
-                </>
-              )}
-            </button>
-
-            {onOpenDailyQuestsModal && (
-              <button
-                onClick={onOpenDailyQuestsModal}
-                className="px-3.5 py-2.5 rounded-2xl bg-white dark:bg-[#15231C] border border-[#E2E8E4] dark:border-[#1F2E27] text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 text-xs font-bold font-cairo transition cursor-pointer"
-                title="مشاهده تقویم کامل چالش ۳۰ روزه"
-              >
-                تقویم ۳۰ روزه
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Celebratory Animation Banner */}
-        {questCelebration && (
-          <div className="mt-3 p-2.5 rounded-xl bg-emerald-600 text-white text-xs font-cairo font-bold flex items-center justify-between animate-in fade-in zoom-in-95">
-            <div className="flex items-center gap-2">
-              <ChandIcon name="award" className="w-4 h-4 text-emerald-300" />
-              <span>آفرین! تسک امروز شما با موفقیت ثبت شد و زنجیره تداوم تمدید گردید! 🎉</span>
-            </div>
-            <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded-full font-mono">
-              + امتیاز مثبت
-            </span>
-          </div>
-        )}
-      </div>
-
-      {/* Predictive Budget Alert (Pro Feature) */}
-      {isProUser ? (
-        <div
-          className={`p-4 sm:p-5 rounded-2xl border flex items-center justify-between gap-4 ${
-            budgetInsight.isWarning
-              ? 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/60 text-emerald-900 dark:text-emerald-200'
-              : 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/60 text-emerald-900 dark:text-emerald-200'
-          }`}
-        >
-          <div className="flex items-center gap-3">
-            <div
-              className={`shrink-0 ${
-                budgetInsight.isWarning
-                  ? 'text-emerald-700 dark:text-emerald-300'
-                  : 'text-emerald-700 dark:text-emerald-300'
-              }`}
-            >
-              <ChandAsset name="budget" size={36} className="shrink-0 drop-shadow-md" />
-            </div>
-            <div>
-              <h4 className="font-cairo font-bold text-xs sm:text-sm">
-                پیش‌بینی هوشمند بودجه (هوش مصنوعی):
-              </h4>
-              <p className="text-xs mt-0.5 leading-relaxed">{budgetInsight.message}</p>
-            </div>
-          </div>
-
-          <button
-            onClick={() => setActiveTab('analytics')}
-            className="hidden sm:flex items-center gap-1 text-xs font-cairo font-bold shrink-0 hover:underline cursor-pointer"
-          >
-            <span>مشاهده تحلیل‌ها</span>
-            <ChandIcon name="arrow-right" className="w-3.5 h-3.5 rotate-180" />
-          </button>
-        </div>
-      ) : (
-        /* Structural Preview for Non-Pro Users */
-        <div className="p-4 sm:p-5 rounded-2xl border border-emerald-300/60 dark:border-emerald-800/60 bg-gradient-to-r from-emerald-50/90 via-emerald-100/40 to-emerald-50/80 dark:from-[#0B1713] dark:via-[#0D1D18] dark:to-[#08120F] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start sm:items-center gap-3">
-            <div className="p-2.5 rounded-xl text-emerald-800 dark:text-emerald-300 shrink-0">
-              <ChandIcon name="key" className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h4 className="font-cairo font-bold text-xs sm:text-sm text-zinc-900 dark:text-zinc-100">
-                  پیش‌بینی هوشمند بودجه و نرخ مصرف مالی (هوش مصنوعی)
-                </h4>
-                <span className="px-2 py-0.5 rounded-full text-[10px] bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 font-bold border border-emerald-400/40">
-                  ویژه کاربران پرو
-                </span>
-              </div>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1 leading-relaxed">
-                این فیلد تحلیلی فقط برای کاربران دارای اشتراک طلایی (پرو) فعال است. در این ساختار، هوش مصنوعی سرعت سوزاندن روزانه دخل و خرج، روز تخمینی اتمام بودجه و توصیه‌های پایداری مالی را هوشمندانه محاسبه و به نمایش می‌گذارد.
-              </p>
-            </div>
-          </div>
-
-          <button
-            onClick={() => setActiveTab('subscription')}
-            className="shrink-0 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 via-emerald-600 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-zinc-950 font-cairo font-black text-xs transition cursor-pointer shadow-md flex items-center justify-center gap-1.5"
-          >
-            <ChandIcon name="vip-crown" className="w-3.5 h-3.5" />
-            <span>خرید اشتراک طلایی پرو</span>
-          </button>
-        </div>
-      )}
 
       {/* Metrics Row (3 Main Cards) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -742,33 +666,81 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             )}
 
-            {/* Smart Interactive Draft Confirmation Card */}
+            {/* Smart Interactive Draft Confirmation Card (Editable) */}
             {pendingDraft && (
               <div className="p-4 rounded-2xl bg-emerald-50/70 dark:bg-[#16251E] border-2 border-emerald-400/80 shadow-md space-y-3 animate-in fade-in zoom-in-95 font-cairo text-right">
                 <div className="flex items-center justify-between border-b border-emerald-200 dark:border-emerald-800/40 pb-2">
                   <div className="flex items-center gap-1.5 text-emerald-800 dark:text-emerald-300 font-bold text-xs">
                     <ChandMascot size={20} />
-                    <span>پیش‌نویس تراکنش هوشمند (انتخاب دستی دسته‌بندی)</span>
+                    <span>پیش‌نویس تراکنش هوشمند (قابل ویرایش پیش از ثبت)</span>
                   </div>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-emerald-400/20 text-emerald-800 dark:text-emerald-300 border border-emerald-400/40">
-                    {pendingDraft.type === 'expense' ? 'هزینه' : 'درآمد'}
-                  </span>
+                  <div className="inline-flex rounded-lg bg-zinc-200/70 dark:bg-[#0E1713] p-0.5 text-[10px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPendingDraft({
+                          ...pendingDraft,
+                          type: 'expense',
+                          category: EXPENSE_CATEGORIES.includes(pendingDraft.category)
+                            ? pendingDraft.category
+                            : 'خوراک و غذا',
+                        })
+                      }
+                      className={`px-2 py-0.5 rounded-md cursor-pointer transition ${
+                        pendingDraft.type === 'expense'
+                          ? 'bg-rose-600 text-white'
+                          : 'text-zinc-600 dark:text-zinc-300'
+                      }`}
+                    >
+                      هزینه
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPendingDraft({
+                          ...pendingDraft,
+                          type: 'income',
+                          category: INCOME_CATEGORIES.includes(pendingDraft.category)
+                            ? pendingDraft.category
+                            : 'حقوق و دستمزد',
+                        })
+                      }
+                      className={`px-2 py-0.5 rounded-md cursor-pointer transition ${
+                        pendingDraft.type === 'income'
+                          ? 'bg-emerald-600 text-white'
+                          : 'text-zinc-600 dark:text-zinc-300'
+                      }`}
+                    >
+                      درآمد
+                    </button>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                   <div>
-                    <span className="text-zinc-500 text-[10px] block">عنوان استخراج‌شده:</span>
-                    <span className="font-bold text-zinc-900 dark:text-white truncate block">{pendingDraft.clean_title}</span>
+                    <label className="text-zinc-500 text-[10px] block mb-1">شرح تراکنش:</label>
+                    <input
+                      type="text"
+                      value={pendingDraft.clean_title}
+                      onChange={(e) => setPendingDraft({ ...pendingDraft, clean_title: e.target.value })}
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#0E1713] border border-zinc-300 dark:border-emerald-700/60 text-xs text-zinc-900 dark:text-white outline-none focus:ring-1 focus:ring-emerald-500 font-cairo"
+                    />
                   </div>
                   <div>
-                    <span className="text-zinc-500 text-[10px] block">مبلغ دقیق:</span>
-                    <span className="font-bold text-emerald-700 dark:text-emerald-400 font-mono">{formatToman(pendingDraft.amount)}</span>
+                    <label className="text-zinc-500 text-[10px] block mb-1">مبلغ (تومان):</label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={pendingDraft.amount}
+                      onChange={(e) => setPendingDraft({ ...pendingDraft, amount: Number(e.target.value) || 0 })}
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#0E1713] border border-zinc-300 dark:border-emerald-700/60 text-xs text-emerald-700 dark:text-emerald-400 font-bold font-mono outline-none focus:ring-1 focus:ring-emerald-500"
+                    />
                   </div>
                 </div>
 
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-zinc-800 dark:text-zinc-200 block">
-                    دسته‌بندی تراکنش را تایید یا انتخاب کنید:
+                    دسته‌بندی تراکنش:
                   </label>
                   <select
                     value={pendingDraft.category}
@@ -807,11 +779,48 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
               </div>
             )}
+
+            {/* Pending Non-Transaction Action Card (Goal / Reminder / Dong Group / Deng Expense) */}
+            {pendingAction && (
+              <div className="p-4 rounded-2xl bg-emerald-50/70 dark:bg-[#16251E] border-2 border-emerald-400/80 shadow-md space-y-2.5 animate-in fade-in zoom-in-95 font-cairo text-right">
+                <div className="flex items-center justify-between border-b border-emerald-200 dark:border-emerald-800/40 pb-2">
+                  <div className="flex items-center gap-1.5 text-emerald-800 dark:text-emerald-300 font-bold text-xs">
+                    <ChandMascot size={20} />
+                    <span>پیشنهاد اقدام هوشمند</span>
+                  </div>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-emerald-400/20 text-emerald-800 dark:text-emerald-300 border border-emerald-400/40">
+                    نیازمند تأیید شما
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-800 dark:text-zinc-200 font-bold leading-relaxed">
+                  {pendingAction.description}
+                </p>
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={isExecutingAction}
+                    onClick={handleConfirmPendingAction}
+                    className="flex-1 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1 shadow-xs"
+                  >
+                    <ChandIcon name="check-circle" className="w-3.5 h-3.5" />
+                    <span>{isExecutingAction ? 'در حال ثبت...' : 'تأیید و ثبت نهایی'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isExecutingAction}
+                    onClick={() => setPendingAction(null)}
+                    className="px-3.5 py-2 rounded-xl border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-[#1E2C25] text-zinc-600 dark:text-zinc-300 font-bold text-xs transition cursor-pointer"
+                  >
+                    انصراف
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Quick Prompts Chips */}
           <div className="px-3 py-2 bg-zinc-50/70 dark:bg-[#101814] border-t border-[#E2E8E4] dark:border-[#1A2621] flex items-center gap-1.5 overflow-x-auto text-[11px] no-scrollbar">
-            <span className="text-zinc-400 shrink-0 font-cairo">سوالات مجاز:</span>
+            <span className="text-zinc-400 shrink-0 font-cairo">پیشنهاد سریع:</span>
             {quickPrompts.map((prompt, idx) => (
               <button
                 key={idx}
@@ -873,23 +882,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={handleVoiceInput}
-                title={!isProUser ? 'قابلیت ویس ویژه کاربران VIP/پرو' : isListening ? 'توقف ضبط صدا' : 'گفتن پیام با میکروفون'}
+                title={isListening ? 'توقف ضبط صدا' : 'گفتن پیام با میکروفون'}
                 aria-label={isListening ? 'توقف ضبط صدا' : 'شروع ورودی صوتی'}
                 aria-pressed={isListening}
-                className={`relative shrink-0 p-2.5 rounded-xl border transition flex items-center justify-center ${
-                  !isProUser
-                    ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300 dark:border-emerald-800'
-                    : isListening
-                    ? 'border-zinc-300 bg-zinc-50 text-zinc-600 dark:bg-zinc-950/30 dark:border-zinc-800 animate-pulse'
+                className={`relative shrink-0 p-2.5 rounded-xl border transition flex items-center justify-center cursor-pointer ${
+                  isListening
+                    ? 'border-emerald-400 bg-emerald-600 text-white animate-pulse'
                     : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-[#15231C] dark:border-[#294536] dark:text-emerald-300'
                 }`}
               >
-                {!isProUser ? (
-                  <>
-                    <ChandIcon name="mic" className="w-4 h-4" />
-                    <ChandIcon name="vip-crown" className="absolute -top-1 -right-1 w-3 h-3" />
-                  </>
-                ) : isListening ? (
+                {isListening ? (
                   <MicOff className="w-4 h-4" />
                 ) : (
                   <ChandIcon name="mic" className="w-4 h-4" />
@@ -897,7 +899,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </button>
               <button
                 type="submit"
-                disabled={!aiInput.trim()}
+                disabled={!aiInput.trim() || isTyping}
                 className="p-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-cairo font-bold transition flex items-center justify-center cursor-pointer disabled:opacity-50"
               >
                 <ChandIcon name="send" className="w-4 h-4 rotate-180" />

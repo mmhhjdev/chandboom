@@ -100,7 +100,7 @@ export const FAQPage: React.FC = () => {
       <div className="space-y-8 animate-in fade-in duration-200">
         {/* Page Hero Header */}
         <div className="text-center max-w-2xl mx-auto space-y-3">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold border border-emerald-500/20">
+          <div className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 text-xs font-extrabold">
             <HelpCircle className="w-3.5 h-3.5" />
             <span>مرکز راهنمایی و پاسخ به پرسش‌ها</span>
           </div>

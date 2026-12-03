@@ -19,8 +19,8 @@ const ArticleCard: React.FC<{ article: BlogArticle; featured?: boolean }> = ({ a
       <div className="overflow-hidden">
         <ArticleCover article={article} className="transition-transform duration-500 group-hover:scale-105" sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 384px" />
       </div>
-      <div className="flex flex-1 flex-col gap-4 p-6">
-      <span className="w-fit rounded-full bg-emerald-100 px-3 py-1 text-xs font-extrabold text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-200">
+      <div className="flex flex-1 flex-col gap-3 p-6">
+      <span className="text-xs font-extrabold text-emerald-700 dark:text-emerald-400">
         {article.category}
       </span>
       <h2 className="text-lg font-black leading-8 text-zinc-900 group-hover:text-emerald-700 dark:text-white dark:group-hover:text-emerald-300">
@@ -74,7 +74,7 @@ export const BlogPage: React.FC = () => {
       <div className="space-y-12">
         <header className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-emerald-950 via-emerald-800 to-emerald-700 px-6 py-10 text-white sm:px-10 sm:py-14">
           <div className="relative max-w-2xl space-y-4">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold">
+            <span className="inline-flex items-center gap-2 text-xs font-extrabold text-emerald-200">
               <BookOpen className="h-4 w-4" aria-hidden="true" /> مجله چندبوم
             </span>
             <h1 className="text-3xl font-black leading-tight sm:text-5xl">
